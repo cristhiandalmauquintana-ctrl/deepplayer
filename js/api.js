@@ -178,3 +178,11 @@ const Api = (() => {
     }
   };
 })();
+
+// Enlace de invitación: .../#srv=https://servidor/clave
+(() => {
+  const m = location.hash.match(/^#srv=(https:\/\/[a-z0-9.-]+\.(trycloudflare\.com|ts\.net)\/\w+)$/i);
+  if (!m) return;
+  Api.setLocal(m[1]);
+  history.replaceState(null, '', location.pathname);
+})();
