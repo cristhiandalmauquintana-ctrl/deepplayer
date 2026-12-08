@@ -1,0 +1,8 @@
+# Blueprint de Render: sitio estático gratis. También puedes crearlo a mano en el panel:
+# New + > Static Site > repo > Build Command vacío > Publish Directory: .
+# Tip: el nombre del servicio define la URL (https://NOMBRE.onrender.com); usa uno que no sea fácil de adivinar.
+services:
+  - type: web
+    name: deepplayer
+    runtime: static
+    staticPublishPath: .

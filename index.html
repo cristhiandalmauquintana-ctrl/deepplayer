@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeepPlayer</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">▶ DeepPlayer</div>
+  <nav id="nav">
+    <button data-view="videos" class="active">Videos</button>
+    <button data-view="music">Música</button>
+    <button data-view="library">Biblioteca</button>
+    <button data-view="favs">Favoritos</button>
+    <button data-view="profile">Perfil</button>
+  </nav>
+  <button id="open-full" class="btn spacer" title="Abre DeepPlayer a pantalla completa en una pestaña aparte">Abrir en página completa</button>
+</header>
+
+<main>
+  <!-- VIDEOS -->
+  <section id="view-videos" class="view active">
+    <form id="video-form" class="toolbar">
+      <input id="video-q" type="search" placeholder="Busca videos o pega un enlace de YouTube…">
+      <button class="btn primary">Buscar</button>
+    </form>
+    <div id="video-player" class="player-box" hidden>
+      <video id="video" controls playsinline></video>
+      <audio id="video-audio" hidden></audio>
+      <div class="player-head">
+        <strong id="video-title"></strong>
+        <span>
+          <select id="video-quality"></select>
+          <button id="video-fav" class="btn">☆ Favorito</button>
+          <button id="video-addlist" class="btn">＋ Lista</button>
+        </span>
+      </div>
+      <div id="video-channel" class="muted"></div>
+      <details><summary>Descripción</summary><div id="video-desc" class="desc"></div></details>
+    </div>
+    <div id="video-status" class="msg"></div>
+    <div id="video-grid" class="grid"></div>
+  </section>
+
+  <!-- MÚSICA -->
+  <section id="view-music" class="view">
+    <form id="music-form" class="toolbar">
+      <input id="music-q" type="search" placeholder="Busca canciones o artistas…">
+      <button class="btn primary">Buscar</button>
+    </form>
+    <div id="music-status" class="msg"></div>
+    <div id="music-list" class="list"></div>
+  </section>
+
+  <!-- BIBLIOTECA -->
+  <section id="view-library" class="view">
+    <div class="toolbar">
+      <h2 style="margin:0">Historial</h2>
+      <button id="hist-clear" class="btn">Borrar historial</button>
+    </div>
+    <div id="hist-list" class="list"></div>
+    <div class="toolbar" style="margin-top:28px">
+      <h2 style="margin:0">Listas</h2>
+      <input id="list-new" placeholder="Nombre de la lista">
+      <button id="list-add" class="btn primary">Crear lista</button>
+    </div>
+    <div id="lists"></div>
+  </section>
+
+  <!-- FAVORITOS -->
+  <section id="view-favs" class="view">
+    <h2>Videos</h2><div id="fav-videos" class="grid"></div>
+    <h2>Música</h2><div id="fav-music" class="list"></div>
+  </section>
+
+  <!-- PERFIL -->
+  <section id="view-profile" class="view">
+    <div class="panel">
+      <h2>Perfil</h2>
+      <p class="muted">Los perfiles viven en este navegador (no hay servidor de cuentas). Sirven para tener favoritos, historial y listas separados; puedes exportarlos para llevarlos a otro dispositivo.</p>
+      <div class="toolbar">
+        <select id="profile-select"></select>
+        <input id="profile-new" placeholder="Nombre de perfil nuevo">
+        <button id="profile-add" class="btn primary">Crear</button>
+      </div>
+      <div class="toolbar">
+        <button id="profile-export" class="btn">Exportar</button>
+        <label class="btn">Importar<input id="profile-import" type="file" accept=".json" hidden></label>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Servidor de video</h2>
+      <p class="muted">Si ejecutas <code>server.py</code> (con yt-dlp) en tu equipo, DeepPlayer lo usa solo cuando lo abres desde ese mismo equipo. Para la versión publicada, pega aquí la URL https de tu túnel; déjalo vacío para usar el mismo sitio.</p>
+      <div class="toolbar">
+        <input id="local-input" placeholder="https://… (vacío = este mismo sitio)">
+        <button id="local-save" class="btn">Guardar</button>
+      </div>
+      <div id="local-status" class="muted"></div>
+    </div>
+    <div class="panel">
+      <h2>Instancia de respaldo (Piped)</h2>
+      <p class="muted">Se usa cuando no hay servidor propio. Las instancias públicas fallan a menudo; el sitio también prueba Invidious solo.</p>
+      <div class="toolbar">
+        <input id="instance-input" placeholder="https://api.piped.private.coffee">
+        <button id="instance-save" class="btn">Guardar</button>
+        <span id="instance-current" class="muted"></span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Mini reproductor de música (siempre visible) -->
+<footer id="player-bar" hidden>
+  <img id="pb-thumb" alt="">
+  <div class="pb-info"><strong id="pb-title"></strong><span id="pb-artist" class="muted"></span></div>
+  <div class="pb-controls">
+    <button id="pb-prev" class="btn">⏮</button>
+    <button id="pb-play" class="btn primary">▶</button>
+    <button id="pb-next" class="btn">⏭</button>
+  </div>
+  <input id="pb-seek" type="range" min="0" max="100" value="0">
+  <button id="pb-fav" class="btn">☆</button>
+  <button id="pb-addlist" class="btn" title="Añadir a una lista">＋</button>
+  <audio id="audio"></audio>
+</footer>
+
+<script src="js/store.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sources.js"></script>
+<script src="js/videos.js"></script>
+<script src="js/music.js"></script>
+<script src="js/library.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

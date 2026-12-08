@@ -1,0 +1,180 @@
+// Cliente de YouTube sin anuncios.
+// 1) Servidor propio (server.py + yt-dlp), si está disponible. 2) Piped e Invidious en paralelo como respaldo.
+// Todo se normaliza a la forma de Piped.
+
+const Api = (() => {
+  const PIPED = ['https://api.piped.private.coffee', 'https://pipedapi.kavin.rocks'];
+  const INV_FALLBACK = ['https://inv.nadeko.net', 'https://yewtu.be', 'https://invidious.nerdvpn.de'];
+  let invFound = null;
+
+  const thumb = id => 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
+  const trim = u => u.replace(/\/+$/, '');
+  const current = () => Store.get('instance', '');
+  const setInstance = url => Store.set('instance', trim(url));
+
+  // Corre las dos fuentes a la vez; devuelve la primera que funcione.
+  const both = (piped, inv) => Promise.any([piped, inv]).catch(e => {
+    const m = (e.errors || []).map(x => x.message);
+    throw new Error('Piped: ' + (m[0] || '?') + ' · Invidious: ' + (m[1] || '?'));
+  });
+
+  // ---------- Servidor propio (server.py + yt-dlp) ----------
+  const localBase = () => trim(Store.get('local', ''));
+  let aliveAt = 0, aliveVal = false;
+  async function localAlive() {
+    if (Date.now() - aliveAt < 10000) return aliveVal;
+    aliveAt = Date.now();
+    aliveVal = await fetch(localBase() + '/api/ping', { signal: AbortSignal.timeout(2500) }).then(r => r.ok).catch(() => false);
+    return aliveVal;
+  }
+  async function localGet(path) {
+    const r = await fetch(localBase() + '/api' + path, { signal: AbortSignal.timeout(100000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || (j && j.error)) throw new Error((j && j.error) || 'HTTP ' + r.status);
+    return j;
+  }
+  async function localSearch(q) {
+    const j = await localGet('/search?q=' + encodeURIComponent(q));
+    if (!j.items || !j.items.length) throw new Error('sin resultados');
+    return j.items;
+  }
+  async function localStreams(id) {
+    const s = await localGet('/streams/' + encodeURIComponent(id));
+    const b = localBase();
+    if (b) for (const x of [...s.videoStreams, ...s.audioStreams]) x.url = b + x.url;
+    Object.defineProperty(s, '__base', { value: 'local' });
+    return s;
+  }
+
+  // ---------- Piped ----------
+  async function pipedGet(path, skip = []) {
+    const bases = [...new Set([current(), ...PIPED].filter(Boolean))].filter(b => !skip.includes(b));
+    if (!bases.length) throw new Error('sin instancias');
+    try {
+      return await Promise.any(bases.map(async b => {
+        const r = await fetch(b + path, { signal: AbortSignal.timeout(8000) });
+        if (!r.ok) throw new Error('HTTP ' + r.status + ' (' + new URL(b).hostname + ')');
+        const j = await r.json();
+        if (j && j.error) throw new Error(j.message || j.error);
+        Store.set('instance_ok', b);
+        Object.defineProperty(j, '__base', { value: b, enumerable: false });
+        return j;
+      }));
+    } catch (e) { throw new Error((e.errors && e.errors[0] && e.errors[0].message) || e.message); }
+  }
+
+  async function pipedSearch(q, filter) {
+    const j = await pipedGet('/search?q=' + encodeURIComponent(q) + '&filter=' + filter);
+    const items = (j.items || []).filter(i => i.url && i.url.startsWith('/watch'));
+    if (!items.length) throw new Error('sin resultados');
+    return items;
+  }
+
+  // ---------- Invidious ----------
+  async function discoverInvidious() {
+    if (invFound) return invFound;
+    invFound = [];
+    try {
+      const r = await fetch('https://api.invidious.io/instances.json?sort_by=type,health', { signal: AbortSignal.timeout(6000) });
+      const list = await r.json();
+      invFound = list
+        .filter(([, i]) => i && i.api === true && i.type === 'https' && i.cors !== false && i.uri)
+        .map(([, i]) => trim(i.uri)).slice(0, 10);
+    } catch { /* usamos solo las de respaldo */ }
+    return invFound;
+  }
+
+  async function invGet(path, skip = []) {
+    const list = [...new Set([...(await discoverInvidious()), ...INV_FALLBACK])].filter(b => !skip.includes(b)).slice(0, 10);
+    if (!list.length) throw new Error('sin instancias');
+    try {
+      return await Promise.any(list.map(async b => {
+        const r = await fetch(b + path, { signal: AbortSignal.timeout(10000) });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const j = await r.json();
+        if (j && j.error) throw new Error(j.error);
+        Object.defineProperty(j, '__base', { value: b, enumerable: false });
+        return j;
+      }));
+    } catch (e) { throw new Error('ninguna de ' + list.length + ' respondió (' + ((e.errors && e.errors[0] && e.errors[0].message) || e.message) + ')'); }
+  }
+
+  async function invSearch(q) {
+    const arr = await invGet('/api/v1/search?type=video&q=' + encodeURIComponent(q));
+    const items = arr.filter(v => v.type === 'video' && v.videoId).map(v => ({
+      type: 'stream', url: '/watch?v=' + v.videoId, title: v.title,
+      thumbnail: thumb(v.videoId), uploaderName: v.author || '', duration: v.lengthSeconds || 0
+    }));
+    if (!items.length) throw new Error('sin resultados');
+    return items;
+  }
+
+  async function invStreams(id, skip) {
+    const j = await invGet('/api/v1/videos/' + encodeURIComponent(id) + '?local=true', skip);
+    const base = j.__base;
+    const abs = u => (u && !/^https?:/i.test(u)) ? base + u : u;
+    const codec = t => { const m = /codecs="([^",]+)/.exec(t || ''); return m ? m[1] : ''; };
+    const videoStreams = [];
+    for (const f of j.formatStreams || []) {
+      if (!f.url) continue;
+      videoStreams.push({ url: abs(f.url), quality: f.qualityLabel || f.quality, mimeType: 'video/mp4', videoOnly: false, codec: codec(f.type) });
+    }
+    const audioStreams = [];
+    for (const f of j.adaptiveFormats || []) {
+      if (!f.url || !f.type) continue;
+      if (f.type.startsWith('video/mp4')) videoStreams.push({ url: abs(f.url), quality: f.qualityLabel || f.resolution, mimeType: 'video/mp4', videoOnly: true, codec: codec(f.type) });
+      else if (f.type.startsWith('audio/mp4')) audioStreams.push({ url: abs(f.url), mimeType: 'audio/mp4', bitrate: parseInt(f.bitrate, 10) || 0 });
+    }
+    const s = {
+      title: j.title, uploader: j.author || '', description: j.description || '',
+      thumbnailUrl: thumb(id), videoStreams, audioStreams,
+      relatedStreams: (j.recommendedVideos || []).filter(v => v.videoId).map(v => ({
+        type: 'stream', url: '/watch?v=' + v.videoId, title: v.title, thumbnail: thumb(v.videoId),
+        uploaderName: v.author || '', duration: v.lengthSeconds || 0
+      }))
+    };
+    Object.defineProperty(s, '__base', { value: base });
+    return s;
+  }
+
+  // ---------- utilidades ----------
+  function idFromUrl(u) {
+    try { return new URL(u, 'https://x.invalid').searchParams.get('v'); } catch { return null; }
+  }
+
+  // Acepta un enlace de YouTube (watch?v=, youtu.be, shorts) y devuelve el id o null.
+  function parseVideoLink(text) {
+    text = text.trim();
+    if (/^[\w-]{11}$/.test(text)) return text;
+    try {
+      const u = new URL(text);
+      if (u.hostname === 'youtu.be') return u.pathname.slice(1, 12);
+      if (/(^|\.)youtube\.com$/.test(u.hostname)) {
+        if (u.searchParams.get('v')) return u.searchParams.get('v');
+        const m = u.pathname.match(/^\/(shorts|embed)\/([\w-]{11})/);
+        if (m) return m[2];
+      }
+    } catch { /* no es URL */ }
+    return null;
+  }
+
+  return {
+    idFromUrl, parseVideoLink, setInstance,
+    hasLocal: localAlive,
+    setLocal: url => { Store.set('local', url ? trim(url) : ''); aliveAt = 0; },
+    getLocal: () => Store.get('local', ''),
+    current: () => current() || Store.get('instance_ok', '') || PIPED[0],
+    search: async (q, filter) => {
+      if (await localAlive()) {
+        try { return await localSearch(q); } catch (e) { console.warn('[DeepPlayer] servidor propio:', e.message); }
+      }
+      return both(pipedSearch(q, filter), invSearch(q));
+    },
+    streams: async (id, skip = []) => {
+      if (!skip.includes('local') && await localAlive()) {
+        try { return await localStreams(id); } catch (e) { console.warn('[DeepPlayer] servidor propio:', e.message); }
+      }
+      return both(pipedGet('/streams/' + encodeURIComponent(id), skip), invStreams(id, skip));
+    }
+  };
+})();
