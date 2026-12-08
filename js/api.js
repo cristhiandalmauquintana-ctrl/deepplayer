@@ -186,3 +186,25 @@ const Api = (() => {
   Api.setLocal(m[1]);
   history.replaceState(null, '', location.pathname);
 })();
+
+// Botón para compartir la invitación
+document.addEventListener('DOMContentLoaded', () => {
+  const save = document.getElementById('local-save');
+  if (!save) return;
+  const b = document.createElement('button');
+  b.className = 'btn';
+  b.textContent = 'Compartir invitación';
+  b.onclick = async () => {
+    const srv = Api.getLocal();
+    if (!srv) return alert('Primero pega y guarda la URL del servidor.');
+    const link = location.origin + location.pathname + '#srv=' + srv;
+    try {
+      if (navigator.share) return await navigator.share({ title: 'DeepPlayer', url: link });
+      await navigator.clipboard.writeText(link);
+      alert('Enlace copiado');
+    } catch (e) {
+      if (e.name !== 'AbortError') prompt('Copia este enlace:', link);
+    }
+  };
+  save.after(b);
+});
