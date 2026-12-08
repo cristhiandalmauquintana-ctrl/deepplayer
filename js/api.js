@@ -24,7 +24,7 @@ const Api = (() => {
   async function localAlive() {
     if (Date.now() - aliveAt < 10000) return aliveVal;
     aliveAt = Date.now();
-    aliveVal = await fetch(localBase() + '/api/ping', { signal: AbortSignal.timeout(2500) }).then(r => r.ok).catch(() => false);
+    aliveVal = await fetch(localBase() + '/api/ping', { signal: AbortSignal.timeout(7000) }).then(r => r.ok).catch(() => false);
     return aliveVal;
   }
   async function localGet(path) {

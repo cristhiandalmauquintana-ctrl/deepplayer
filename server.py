@@ -14,6 +14,9 @@ PORT = int(os.environ.get("PORT", "8000"))
 YTDLP = os.environ.get("YTDLP") or shutil.which("yt-dlp") or str(Path.home() / ".local" / "bin" / "yt-dlp")
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 ID_RE = re.compile(r"^[\w-]{11}$")
+KEY = os.environ.get("KEY", "")                      # clave secreta; con clave solo se expone la API
+MAX_HEIGHT = int(os.environ.get("MAX_HEIGHT", "480"))  # menos calidad = menos subida de internet
+_ytdlp_slots = threading.BoundedSemaphore(2)          # máximo 2 yt-dlp a la vez
 
 _cache = {}
 _lock = threading.Lock()
@@ -50,10 +53,14 @@ def js_args():
 def run_json(args, timeout):
     if not ytdlp_ok():
         raise RuntimeError("yt-dlp no está instalado en " + YTDLP)
+    if not _ytdlp_slots.acquire(timeout=60):
+        raise RuntimeError("servidor ocupado, intenta otra vez")
     try:
         p = subprocess.run([YTDLP, "--no-warnings", "-J", *args], capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         raise RuntimeError("yt-dlp tardó demasiado")
+    finally:
+        _ytdlp_slots.release()
     if p.returncode != 0:
         lines = [l for l in p.stderr.strip().splitlines() if l.strip()]
         raise RuntimeError(lines[-1] if lines else "yt-dlp falló")
@@ -89,7 +96,7 @@ def streams(vid):
         if not f.get("url") or f.get("protocol") not in ("https", "http"):
             continue
         vc, ac = f.get("vcodec") or "none", f.get("acodec") or "none"
-        if vc != "none" and f.get("ext") == "mp4":
+        if vc != "none" and f.get("ext") == "mp4" and (f.get("height") or 0) <= MAX_HEIGHT:
             h = f.get("height")
             video.append({"url": proxied(f), "quality": ("%sp" % h) if h else (f.get("format_note") or "?"),
                           "mimeType": "video/mp4", "videoOnly": ac == "none", "codec": vc})
@@ -110,7 +117,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def log_message(self, fmt, *args):
-        if "/api/proxy" not in getattr(self, "path", ""):
+        if not KEY and "/api/proxy" not in getattr(self, "path", ""):
             super().log_message(fmt, *args)
 
     def send_json(self, obj, code=200):
@@ -128,8 +135,18 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Headers", "Range")
         self.end_headers()
 
+    def do_HEAD(self):
+        if KEY:
+            return self.send_error(404)
+        super().do_HEAD()
+
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
+        if KEY:
+            prefix = "/" + KEY + "/api/"
+            if not u.path.startswith(prefix):
+                return self.send_error(404)
+            u = u._replace(path=u.path[len(KEY) + 1:])
         if not u.path.startswith("/api/"):
             return super().do_GET()
         try:
