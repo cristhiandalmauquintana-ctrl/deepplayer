@@ -33,8 +33,8 @@ const Api = (() => {
     if (!r.ok || (j && j.error)) throw new Error((j && j.error) || 'HTTP ' + r.status);
     return j;
   }
-  async function localSearch(q) {
-    const j = await localGet('/search?q=' + encodeURIComponent(q));
+  async function localSearch(q, n = 20) {
+    const j = await localGet('/search?q=' + encodeURIComponent(q) + '&n=' + n);
     if (!j.items || !j.items.length) throw new Error('sin resultados');
     return j.items;
   }
@@ -164,9 +164,9 @@ const Api = (() => {
     setLocal: url => { Store.set('local', url ? trim(url) : ''); aliveAt = 0; },
     getLocal: () => Store.get('local', ''),
     current: () => current() || Store.get('instance_ok', '') || PIPED[0],
-    search: async (q, filter) => {
+    search: async (q, filter, n = 20) => {
       if (await localAlive()) {
-        try { return await localSearch(q); } catch (e) { console.warn('[DeepPlayer] servidor propio:', e.message); }
+        try { return await localSearch(q, n); } catch (e) { console.warn('[DeepPlayer] servidor propio:', e.message); }
       }
       return both(pipedSearch(q, filter), invSearch(q));
     },

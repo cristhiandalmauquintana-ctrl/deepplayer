@@ -42,13 +42,23 @@ const Videos = (() => {
     items.forEach(it => { if (it.url && it.url.startsWith('/watch')) g.append(card(it)); });
   }
 
-  async function search(q) {
+  let lastQ = '', lastN = 20, moreBtn = null;
+  async function search(q, n = 20) {
     const id = Api.parseVideoLink(q);
     if (id) return open(id);
+    if (n === 20) { lastQ = q; }
+    lastN = n;
     setStatus('Buscando…');
     try {
-      renderGrid(await Api.search(q, 'videos'));
+      const items = await Api.search(q, 'videos', n);
+      renderGrid(items);
       setStatus('');
+      if (!moreBtn) {
+        moreBtn = el('button', { class: 'btn', type: 'button', text: 'Cargar más' });
+        moreBtn.onclick = () => search(lastQ, lastN + 20);
+        $('video-grid').after(moreBtn);
+      }
+      moreBtn.hidden = !(await Api.hasLocal()) || lastN >= 100 || items.length < lastN;
     } catch (e) { setStatus(e.message, true); }
   }
 

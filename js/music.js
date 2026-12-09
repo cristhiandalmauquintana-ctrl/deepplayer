@@ -28,22 +28,35 @@ const Music = (() => {
     lastResults.forEach((t, i) => box.append(row(t, i, lastResults)));
   }
 
-  async function search(q) {
+  let lastQ = '', lastN = 20, moreBtn = null;
+  function showMore(on) {
+    if (!moreBtn) {
+      moreBtn = el('button', { class: 'btn', type: 'button', text: 'Cargar más' });
+      moreBtn.onclick = () => search(lastQ, lastN + 20);
+      $('music-list').after(moreBtn);
+    }
+    moreBtn.hidden = !on;
+  }
+
+  async function search(q, n = 20) {
+    if (n === 20) lastQ = q;
+    lastN = n;
     setStatus('Buscando…');
     const errors = [];
     const aud = ['Audius', () => Sources.audiusSearch(q)];
-    const yt = ['YouTube', async () => (await Api.search(q + ' audio', 'videos'))
+    const yt = ['YouTube', async () => (await Api.search(q + ' audio', 'videos', n))
       .map(it => ({ id: Api.idFromUrl(it.url), title: it.title, thumb: it.thumbnail, sub: it.uploaderName || '' }))];
     const attempts = (await Api.hasLocal()) ? [yt, aud] : [aud, yt];
     for (const [name, fn] of attempts) {
       try {
         const r = await fn();
-        if (r.length) { lastResults = r; renderResults(); setStatus('Fuente: ' + name); return; }
+        if (r.length) { lastResults = r; renderResults(); setStatus('Fuente: ' + name); showMore(name === 'YouTube' && (await Api.hasLocal()) && n < 100 && r.length >= n); return; }
         errors.push(name + ': sin resultados');
       } catch (e) { errors.push(name + ': ' + e.message); }
     }
     lastResults = [];
     renderResults();
+    showMore(false);
     setStatus('No se encontró música. ' + errors.join(' · '), true);
   }
 

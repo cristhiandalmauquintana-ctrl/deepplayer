@@ -67,8 +67,8 @@ def run_json(args, timeout):
     return json.loads(p.stdout)
 
 
-def search(q):
-    j = run_json(["--flat-playlist", "ytsearch20:" + q], 45)
+def search(q, n=20):
+    j = run_json(["--flat-playlist", "ytsearch%d:%s" % (n, q)], 60)
     items = []
     for e in j.get("entries") or []:
         vid = e.get("id")
@@ -169,7 +169,11 @@ class Handler(SimpleHTTPRequestHandler):
             q = qs.get("q", [""])[0].strip()
             if not q:
                 return self.send_json({"error": "búsqueda vacía"}, 400)
-            return self.send_json(cached("s:" + q.lower(), 600, lambda: search(q)))
+            try:
+                n = max(20, min(100, int(qs.get("n", ["20"])[0])))
+            except ValueError:
+                n = 20
+            return self.send_json(cached("s:%d:%s" % (n, q.lower()), 600, lambda: search(q, n)))
         if path.startswith("streams/"):
             vid = path[8:]
             if not ID_RE.match(vid):
