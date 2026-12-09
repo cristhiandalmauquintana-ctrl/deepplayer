@@ -1,0 +1,20 @@
+name: parche
+on:
+  push:
+    paths: ['cargar-mas.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  parche:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 cargar-mas.py
+      - run: |
+          rm -f cargar-mas.py
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "Cargar mas sin servidor" || exit 0
+          git push
