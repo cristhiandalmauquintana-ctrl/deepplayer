@@ -58,7 +58,7 @@ const Videos = (() => {
         moreBtn.onclick = () => search(lastQ, lastN + 20);
         $('video-grid').after(moreBtn);
       }
-      moreBtn.hidden = !(await Api.hasLocal()) || lastN >= 100 || items.length < lastN;
+      moreBtn.hidden = !Api.hasMore();
     } catch (e) { setStatus(e.message, true); }
   }
 

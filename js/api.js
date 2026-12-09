@@ -46,6 +46,8 @@ const Api = (() => {
     return s;
   }
 
+  const pst = { next: null, items: [], page: 1, more: false, key: '' };
+
   // ---------- Piped ----------
   async function pipedGet(path, skip = []) {
     const bases = [...new Set([current(), ...PIPED].filter(Boolean))].filter(b => !skip.includes(b));
@@ -65,6 +67,7 @@ const Api = (() => {
 
   async function pipedSearch(q, filter) {
     const j = await pipedGet('/search?q=' + encodeURIComponent(q) + '&filter=' + filter);
+    pst.next = j.nextpage && j.__base ? { base: j.__base, token: j.nextpage, q, filter } : null;
     const items = (j.items || []).filter(i => i.url && i.url.startsWith('/watch'));
     if (!items.length) throw new Error('sin resultados');
     return items;
@@ -99,8 +102,8 @@ const Api = (() => {
     } catch (e) { throw new Error('ninguna de ' + list.length + ' respondió (' + ((e.errors && e.errors[0] && e.errors[0].message) || e.message) + ')'); }
   }
 
-  async function invSearch(q) {
-    const arr = await invGet('/api/v1/search?type=video&q=' + encodeURIComponent(q));
+  async function invSearch(q, page = 1) {
+    const arr = await invGet('/api/v1/search?type=video&page=' + page + '&q=' + encodeURIComponent(q));
     const items = arr.filter(v => v.type === 'video' && v.videoId).map(v => ({
       type: 'stream', url: '/watch?v=' + v.videoId, title: v.title,
       thumbnail: thumb(v.videoId), uploaderName: v.author || '', duration: v.lengthSeconds || 0
@@ -166,10 +169,32 @@ const Api = (() => {
     current: () => current() || Store.get('instance_ok', '') || PIPED[0],
     search: async (q, filter, n = 20) => {
       if (await localAlive()) {
-        try { return await localSearch(q, n); } catch (e) { console.warn('[DeepPlayer] servidor propio:', e.message); }
+        try { const r = await localSearch(q, n); pst.more = r.length >= n && n < 100; return r; } catch (e) { console.warn('[DeepPlayer] servidor propio:', e.message); }
       }
-      return both(pipedSearch(q, filter), invSearch(q));
+      if (n <= 20 || pst.key !== q) {
+        pst.key = q; pst.page = 1; pst.next = null;
+        pst.items = await both(pipedSearch(q, filter), invSearch(q));
+        pst.more = true;
+        return pst.items;
+      }
+      pst.page++;
+      const seen = new Set(pst.items.map(i => i.url));
+      const extra = [];
+      const tasks = [invSearch(q, pst.page).then(r => extra.push(...r)).catch(() => {})];
+      if (pst.next) {
+        const nx = pst.next; pst.next = null;
+        tasks.push(fetch(nx.base + '/nextpage/search?nextpage=' + encodeURIComponent(nx.token) + '&q=' + encodeURIComponent(nx.q) + '&filter=' + nx.filter, { signal: AbortSignal.timeout(8000) })
+          .then(r => r.json())
+          .then(j => { pst.next = j.nextpage ? { ...nx, token: j.nextpage } : null; extra.push(...(j.items || []).filter(i => i.url && i.url.startsWith('/watch'))); })
+          .catch(() => {}));
+      }
+      await Promise.all(tasks);
+      const fresh = extra.filter(i => !seen.has(i.url) && seen.add(i.url));
+      pst.items = pst.items.concat(fresh);
+      pst.more = fresh.length > 0 && pst.page < 6;
+      return pst.items;
     },
+    hasMore: () => pst.more,
     streams: async (id, skip = []) => {
       if (!skip.includes('local') && await localAlive()) {
         try { return await localStreams(id); } catch (e) { console.warn('[DeepPlayer] servidor propio:', e.message); }

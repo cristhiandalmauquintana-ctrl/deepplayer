@@ -28,7 +28,7 @@ const Music = (() => {
     lastResults.forEach((t, i) => box.append(row(t, i, lastResults)));
   }
 
-  let lastQ = '', lastN = 20, moreBtn = null;
+  let lastQ = '', lastN = 20, lastSource = '', moreBtn = null;
   function showMore(on) {
     if (!moreBtn) {
       moreBtn = el('button', { class: 'btn', type: 'button', text: 'Cargar más' });
@@ -43,14 +43,15 @@ const Music = (() => {
     lastN = n;
     setStatus('Buscando…');
     const errors = [];
-    const aud = ['Audius', () => Sources.audiusSearch(q)];
+    let audAdded = 0;
+    const aud = ['Audius', async () => { const old = lastSource === 'Audius' && n > 20 ? lastResults : []; const r = await Sources.audiusSearch(q, old.length); audAdded = r.length; return old.concat(r); }];
     const yt = ['YouTube', async () => (await Api.search(q + ' audio', 'videos', n))
       .map(it => ({ id: Api.idFromUrl(it.url), title: it.title, thumb: it.thumbnail, sub: it.uploaderName || '' }))];
     const attempts = (await Api.hasLocal()) ? [yt, aud] : [aud, yt];
     for (const [name, fn] of attempts) {
       try {
         const r = await fn();
-        if (r.length) { lastResults = r; renderResults(); setStatus('Fuente: ' + name); showMore(name === 'YouTube' && (await Api.hasLocal()) && n < 100 && r.length >= n); return; }
+        if (r.length) { lastResults = r; renderResults(); setStatus('Fuente: ' + name); lastSource = name; showMore(name === 'YouTube' ? Api.hasMore() : audAdded >= 20 && n < 100); return; }
         errors.push(name + ': sin resultados');
       } catch (e) { errors.push(name + ': ' + e.message); }
     }

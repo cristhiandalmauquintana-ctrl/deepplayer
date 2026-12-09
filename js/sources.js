@@ -3,8 +3,8 @@
 const Sources = (() => {
   const APP = 'DeepPlayer';
 
-  async function audiusSearch(q) {
-    const r = await fetch('https://api.audius.co/v1/tracks/search?limit=24&app_name=' + APP + '&query=' + encodeURIComponent(q), { signal: AbortSignal.timeout(12000) });
+  async function audiusSearch(q, offset = 0) {
+    const r = await fetch('https://api.audius.co/v1/tracks/search?limit=24&offset=' + offset + '&app_name=' + APP + '&query=' + encodeURIComponent(q), { signal: AbortSignal.timeout(12000) });
     if (!r.ok) throw new Error('HTTP ' + r.status + ' en api.audius.co');
     const j = await r.json();
     return (j.data || []).filter(t => t.is_streamable !== false).map(t => ({
