@@ -19,12 +19,26 @@ const Api = (() => {
   });
 
   // ---------- Servidor propio (server.py + yt-dlp) ----------
-  const localBase = () => location.hostname.endsWith('.onrender.com') ? 'https://agenda-seating-arising-essex.trycloudflare.com/1b7ac8fc95e27766c1b33b2d' : trim(Store.get('local', ''));
+  const isRender = location.hostname.endsWith('.onrender.com');
+  let remoteBase = '', remoteAt = 0;
+  // En Render la dirección del servidor se lee de server.json (rama "url"), que el servidor mantiene al día solo.
+  const loadRemote = () => {
+    remoteAt = Date.now();
+    return fetch('https://raw.githubusercontent.com/cristhiandalmauquintana-ctrl/deepplayer/url/server.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' })
+      .then(r => r.json())
+      .then(j => { if (/^https:\/\/[a-z0-9.-]+\/\w+$/i.test((j && j.url) || '')) remoteBase = j.url; })
+      .catch(() => {});
+  };
+  const remoteReady = isRender ? loadRemote() : Promise.resolve();
+  const localBase = () => remoteBase || trim(Store.get('local', ''));
   let aliveAt = 0, aliveVal = false;
   async function localAlive() {
     if (Date.now() - aliveAt < 10000) return aliveVal;
     aliveAt = Date.now();
-    aliveVal = await fetch(localBase() + '/api/ping', { signal: AbortSignal.timeout(7000) }).then(r => r.ok).catch(() => false);
+    await remoteReady;
+    const ping = () => fetch(localBase() + '/api/ping', { signal: AbortSignal.timeout(7000) }).then(r => r.ok).catch(() => false);
+    aliveVal = await ping();
+    if (!aliveVal && isRender && Date.now() - remoteAt > 60000) { await loadRemote(); aliveVal = await ping(); }
     return aliveVal;
   }
   async function localGet(path) {
