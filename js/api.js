@@ -19,7 +19,7 @@ const Api = (() => {
   });
 
   // ---------- Servidor propio (server.py + yt-dlp) ----------
-  const localBase = () => location.hostname.endsWith('.onrender.com') ? 'https://beverages-started-commitments-vienna.trycloudflare.com/046238057b0c1192c71b8303' : trim(Store.get('local', ''));
+  const localBase = () => location.hostname.endsWith('.onrender.com') ? 'https://agenda-seating-arising-essex.trycloudflare.com/1b7ac8fc95e27766c1b33b2d' : trim(Store.get('local', ''));
   let aliveAt = 0, aliveVal = false;
   async function localAlive() {
     if (Date.now() - aliveAt < 10000) return aliveVal;
