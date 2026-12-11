@@ -227,7 +227,7 @@ def recomendar(historial):
             n = 0
             for it in items:
                 vid, dur = it["url"][-11:], it["duration"]
-                corto = 0 < dur <= 90
+                corto = 0 < dur <= 60
                 if vid in vistos or corto != (tipo == "shorts") or n >= 6:
                     continue
                 vistos.add(vid)
