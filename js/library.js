@@ -30,7 +30,7 @@ const Library = (() => {
     box.replaceChildren();
     const lists = Profile.lists();
     const names = Object.keys(lists);
-    if (!names.length) box.append(el('p', { class: 'msg', text: 'Aún no tienes listas. Crea una arriba o usa el botón "＋ Lista" en un video o una canción.' }));
+    if (!names.length) box.append(el('p', { class: 'msg', text: 'Aún no tienes listas. Crea una arriba o usa el botón "+ Lista" en un video o una canción.' }));
     names.forEach(n => {
       const items = lists[n];
       box.append(el('div', { class: 'panel' },
