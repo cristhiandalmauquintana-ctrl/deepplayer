@@ -222,6 +222,7 @@ const Api = (() => {
   return {
     idFromUrl, parseVideoLink, setInstance,
     hasLocal: localAlive,
+    base: async () => ((await localAlive()) ? localBase() : null),
     setLocal: url => { Store.set('local', url ? trim(url) : ''); aliveAt = 0; alivePromise = null; },
     getLocal: () => Store.get('local', ''),
     current: () => current() || Store.get('instance_ok', '') || PIPED[0],

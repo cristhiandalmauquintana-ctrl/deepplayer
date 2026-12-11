@@ -207,6 +207,62 @@ def streams(vid):
             "videoStreams": video, "audioStreams": audio, "relatedStreams": []}
 
 
+# ---------- recomendaciones por usuario ----------
+DATOS = Path.home() / "deepplayer-data"      # fuera del repositorio: nunca se sube a GitHub
+_recs_lock = threading.Lock()
+USER_RE = re.compile(r"^[\w.-]{3,30}$")
+
+
+def recomendar(historial):
+    subs = [h["sub"] for h in historial if h["sub"]]
+    top = sorted(dict.fromkeys(subs), key=subs.count, reverse=True)[:2]
+    vistos = {h["id"] for h in historial}
+    out = {"videos": [], "shorts": [], "music": []}
+    for artista in top:
+        for tipo, extra in (("videos", ""), ("music", " canciones"), ("shorts", " #shorts")):
+            try:
+                items = cached("r:" + artista + extra, 3600, lambda: search(artista + extra, 20))["items"]
+            except Exception:
+                continue
+            n = 0
+            for it in items:
+                vid, dur = it["url"][-11:], it["duration"]
+                corto = 0 < dur <= 90
+                if vid in vistos or corto != (tipo == "shorts") or n >= 6:
+                    continue
+                vistos.add(vid)
+                n += 1
+                out[tipo].append({"type": "music" if tipo == "music" else "video", "id": vid,
+                                  "title": it["title"], "thumb": it["thumbnail"], "sub": it["uploaderName"]})
+    return out
+
+
+def usuario(d):
+    nombre = str(d.get("user", "")).strip().lower()
+    if not USER_RE.match(nombre):
+        raise ValueError("Usa de 3 a 30 letras, numeros, punto o guion")
+    DATOS.mkdir(mode=0o700, exist_ok=True)
+    ruta = DATOS / (nombre + ".json")
+    with _recs_lock:
+        if d.get("borrar"):
+            ruta.unlink(missing_ok=True)
+            return {"ok": True}
+        if not ruta.exists() and len(list(DATOS.glob("*.json"))) >= 200:
+            raise ValueError("No caben mas usuarios")
+        data = json.loads(ruta.read_text()) if ruta.exists() else {"historial": [], "recs": None}
+        nuevos = [{"id": str(h["id"]), "title": str(h.get("title", ""))[:150], "sub": str(h.get("sub", ""))[:80]}
+                  for h in list(d.get("historial") or [])[:60] if ID_RE.match(str(h.get("id", "")))]
+        ids = {h["id"] for h in nuevos}
+        junto = (nuevos + [h for h in data["historial"] if h["id"] not in ids])[:60]
+        if d.get("actualizar") or data["recs"] is None or not any(data["recs"].values()):
+            data["recs"] = recomendar(junto)          # reemplaza las anteriores
+        data["historial"] = junto
+        tmp = ruta.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data))
+        os.replace(tmp, ruta)
+        return {"recs": data["recs"]}
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(ROOT), **kw)
@@ -238,6 +294,17 @@ class Handler(SimpleHTTPRequestHandler):
         if KEY:
             return self.send_error(404)
         super().do_HEAD()
+
+    def do_POST(self):
+        if self.path != ("/" + KEY if KEY else "") + "/api/user":
+            return self.send_error(404)
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+            if not 0 < n <= 30000:
+                raise ValueError("peticion demasiado grande")
+            self.send_json(usuario(json.loads(self.rfile.read(n))))
+        except Exception as e:
+            self.send_json({"error": str(e)}, 400)
 
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
