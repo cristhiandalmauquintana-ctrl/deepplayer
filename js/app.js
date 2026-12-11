@@ -6,7 +6,10 @@
   function show(view) {
     document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
-    if (location.hash !== '#' + view) history.replaceState(null, '', '#' + view);
+    if (view !== 'channel' && location.hash !== '#' + view) history.replaceState(null, '', '#' + view);
+    if (view !== 'channel' && (typeof Shorts !== 'undefined' && Shorts)) Shorts.close();
+    if (view === 'channels' && (typeof Channels !== 'undefined' && Channels)) Channels.renderRecent();
+    window.scrollTo({ top: 0 });
   }
   window.App = { show };
 
@@ -114,8 +117,12 @@
     Library.init();
     refreshAll();
 
+    Channels.init();
+    Shorts.init();
+
     const start = location.hash.slice(1);
-    if (document.getElementById('view-' + start)) show(start);
+    if (start.startsWith('c/')) Channels.open(decodeURIComponent(start.slice(2)));   // enlace directo a un canal: #c/@usuario
+    else if (document.getElementById('view-' + start)) show(start);
   }
 
   init();

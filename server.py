@@ -14,6 +14,7 @@ PORT = int(os.environ.get("PORT", "8000"))
 YTDLP = os.environ.get("YTDLP") or shutil.which("yt-dlp") or str(Path.home() / ".local" / "bin" / "yt-dlp")
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 ID_RE = re.compile(r"^[\w-]{11}$")
+CH_RE = re.compile(r"^(UC[\w-]{22}|@[\w.\-]{1,60})$")   # id de canal o @usuario
 KEY = os.environ.get("KEY", "")                      # clave secreta; con clave solo se expone la API
 MAX_HEIGHT = int(os.environ.get("MAX_HEIGHT", "480"))  # menos calidad = menos subida de internet
 _ytdlp_slots = threading.BoundedSemaphore(2)          # máximo 2 yt-dlp a la vez
@@ -78,9 +79,102 @@ def search(q, n=20):
             "type": "stream", "url": "/watch?v=" + vid, "title": e.get("title") or vid,
             "thumbnail": "https://i.ytimg.com/vi/%s/mqdefault.jpg" % vid,
             "uploaderName": e.get("channel") or e.get("uploader") or "",
+            "channelId": e.get("channel_id") or "",
+            "handle": e.get("uploader_id") if str(e.get("uploader_id") or "").startswith("@") else "",
             "duration": int(e.get("duration") or 0),
         })
     return {"items": items}
+
+
+# ---------- canales ----------
+def _thumb(thumbs, tid):
+    for t in thumbs or []:
+        if t.get("id") == tid and t.get("url"):
+            return t["url"]
+    return ""
+
+
+def _avatar(thumbs):
+    a = _thumb(thumbs, "avatar_uncropped")
+    if a:
+        return a
+    for t in thumbs or []:
+        if t.get("url") and t.get("width") and t.get("height") and t["width"] == t["height"]:
+            return t["url"]
+    for t in thumbs or []:
+        if t.get("url") and "yt3" in t["url"] and "banner" not in str(t.get("id", "")):
+            return t["url"]
+    return ""
+
+
+def _entry_item(e, short):
+    vid = e.get("id")
+    if not vid or not ID_RE.match(vid):
+        return None
+    return {
+        "type": "stream", "url": "/watch?v=" + vid, "title": e.get("title") or vid,
+        "thumbnail": "https://i.ytimg.com/vi/%s/%s.jpg" % (vid, "hqdefault" if short else "mqdefault"),
+        "uploaderName": e.get("channel") or e.get("uploader") or "",
+        "channelId": e.get("channel_id") or "",
+        "duration": int(e.get("duration") or 0), "views": int(e.get("view_count") or 0), "short": bool(short),
+    }
+
+
+def parse_channel(j, tab):
+    thumbs = j.get("thumbnails") or []
+    name = j.get("channel") or j.get("uploader") or re.sub(r"\s+-\s+(Videos|Shorts|Live|Directos|En vivo)$", "", j.get("title") or "")
+    info = {
+        "id": j.get("channel_id") or j.get("id") or "",
+        "name": name,
+        "handle": j.get("uploader_id") if str(j.get("uploader_id") or "").startswith("@") else "",
+        "avatar": _avatar(thumbs), "banner": _thumb(thumbs, "banner_uncropped"),
+        "subs": int(j.get("channel_follower_count") or 0),
+        "desc": (j.get("description") or "")[:600],
+    }
+    items = []
+    for e in j.get("entries") or []:
+        it = _entry_item(e, tab == "shorts")
+        if it:
+            if not it["uploaderName"]:
+                it["uploaderName"] = name
+            if not it["channelId"]:
+                it["channelId"] = info["id"]
+            items.append(it)
+    return {"channel": info, "items": items, "tab": tab}
+
+
+TABS = {"videos": "videos", "shorts": "shorts", "streams": "streams"}
+
+
+def channel(cid, tab, n):
+    base = "https://www.youtube.com/" + ("channel/" + cid if cid.startswith("UC") else cid)
+    j = run_json(["--flat-playlist", "--playlist-end", str(n), base + "/" + TABS[tab]], 80)
+    return parse_channel(j, tab)
+
+
+def parse_channel_search(j):
+    out = []
+    for e in j.get("entries") or []:
+        cid = e.get("channel_id") or e.get("id") or ""
+        if not str(cid).startswith("UC"):
+            url = str(e.get("url") or "")
+            m = re.search(r"/channel/(UC[\w-]{22})", url)
+            cid = m.group(1) if m else ""
+        if not cid:
+            continue
+        h = e.get("uploader_id") or ""
+        out.append({
+            "id": cid, "name": e.get("channel") or e.get("title") or e.get("uploader") or cid,
+            "handle": h if str(h).startswith("@") else "",
+            "avatar": _avatar(e.get("thumbnails")), "subs": int(e.get("channel_follower_count") or 0),
+            "desc": (e.get("description") or "")[:200],
+        })
+    return {"items": out}
+
+
+def search_channels(q, n):
+    url = "https://www.youtube.com/results?search_query=%s&sp=EgIQAg%%3D%%3D" % urllib.parse.quote(q)
+    return parse_channel_search(run_json(["--flat-playlist", "--playlist-end", str(n), url], 60))
 
 
 def proxied(f):
@@ -96,8 +190,11 @@ def streams(vid):
         if not f.get("url") or f.get("protocol") not in ("https", "http"):
             continue
         vc, ac = f.get("vcodec") or "none", f.get("acodec") or "none"
-        if vc != "none" and f.get("ext") == "mp4" and (f.get("height") or 0) <= MAX_HEIGHT:
-            h = f.get("height")
+        short_side = min(f.get("width") or 10**5, f.get("height") or 10**5)   # los shorts son verticales: 360p = 360x640
+        if short_side == 10**5:
+            short_side = f.get("height") or 0
+        if vc != "none" and f.get("ext") == "mp4" and short_side <= MAX_HEIGHT:
+            h = short_side
             video.append({"url": proxied(f), "quality": ("%sp" % h) if h else (f.get("format_note") or "?"),
                           "mimeType": "video/mp4", "videoOnly": ac == "none", "codec": vc})
         elif vc == "none" and ac != "none" and f.get("ext") in ("m4a", "mp4", "webm"):
@@ -105,6 +202,8 @@ def streams(vid):
                           "bitrate": int((f.get("abr") or 0) * 1000)})
     return {"title": j.get("title") or vid, "uploader": j.get("uploader") or j.get("channel") or "",
             "description": j.get("description") or "", "thumbnailUrl": j.get("thumbnail") or "",
+            "channelId": j.get("channel_id") or "",
+            "handle": j.get("uploader_id") if str(j.get("uploader_id") or "").startswith("@") else "",
             "videoStreams": video, "audioStreams": audio, "relatedStreams": []}
 
 
@@ -174,6 +273,21 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError:
                 n = 20
             return self.send_json(cached("s:%d:%s" % (n, q.lower()), 600, lambda: search(q, n)))
+        if path == "channel":
+            cid = qs.get("id", [""])[0].strip()
+            tab = qs.get("tab", ["videos"])[0]
+            if not CH_RE.match(cid) or tab not in TABS:
+                return self.send_json({"error": "canal no válido"}, 400)
+            try:
+                n = max(12, min(90, int(qs.get("n", ["24"])[0])))
+            except ValueError:
+                n = 24
+            return self.send_json(cached("c:%s:%s:%d" % (cid, tab, n), 600, lambda: channel(cid, tab, n)))
+        if path == "channels":
+            q = qs.get("q", [""])[0].strip()
+            if not q:
+                return self.send_json({"error": "búsqueda vacía"}, 400)
+            return self.send_json(cached("cs:" + q.lower(), 900, lambda: search_channels(q, 12)))
         if path.startswith("streams/"):
             vid = path[8:]
             if not ID_RE.match(vid):

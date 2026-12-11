@@ -8,25 +8,51 @@
 </head>
 <body>
 
-<header class="topbar">
-  <div class="brand">▶ DeepPlayer</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-videos" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9l5 3-5 3z"/></symbol>
+    <symbol id="i-shorts" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="3.5"/><path d="M11 9.5l3 2.5-3 2.5z"/></symbol>
+    <symbol id="i-channels" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.6 0 4.3 1.5 4.8 4.5"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+    <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h9"/><path d="M17 15l4 3-4 3z"/></symbol>
+    <symbol id="i-favs" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol>
+    <symbol id="i-profile" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+<aside class="side">
+  <div class="brand"><span class="logo">▶</span><span class="bname">DeepPlayer</span></div>
   <nav id="nav">
-    <button data-view="videos" class="active">Videos</button>
-    <button data-view="music">Música</button>
-    <button data-view="library">Biblioteca</button>
-    <button data-view="favs">Favoritos</button>
-    <button data-view="profile">Perfil</button>
+    <button data-view="videos" class="active"><svg class="ic"><use href="#i-videos"/></svg><span>Videos</span></button>
+    <button data-view="shorts"><svg class="ic"><use href="#i-shorts"/></svg><span>Shorts</span></button>
+    <button data-view="channels"><svg class="ic"><use href="#i-channels"/></svg><span>Canales</span></button>
+    <button data-view="music"><svg class="ic"><use href="#i-music"/></svg><span>Música</span></button>
+    <button data-view="library"><svg class="ic"><use href="#i-library"/></svg><span>Biblioteca</span></button>
+    <button data-view="favs"><svg class="ic"><use href="#i-favs"/></svg><span>Favoritos</span></button>
+    <button data-view="profile"><svg class="ic"><use href="#i-profile"/></svg><span>Perfil</span></button>
   </nav>
-  <button id="open-full" class="btn spacer" title="Abre DeepPlayer a pantalla completa en una pestaña aparte">Abrir en página completa</button>
-</header>
+  <button id="open-full" class="btn side-bottom" title="Abre DeepPlayer a pantalla completa en una pestaña aparte"><svg class="ic"><use href="#i-ext"/></svg><span>Página completa</span></button>
+</aside>
+<div class="content">
 
 <main>
   <!-- VIDEOS -->
   <section id="view-videos" class="view active">
-    <form id="video-form" class="toolbar">
+    <form id="video-form" class="searchbar">
+      <svg class="ic"><use href="#i-search"/></svg>
       <input id="video-q" type="search" placeholder="Busca videos o pega un enlace de YouTube…">
       <button class="btn primary">Buscar</button>
     </form>
+    <div id="video-channels" class="chan-strip" hidden></div>
     <div id="video-player" class="player-box" hidden>
       <video id="video" controls playsinline></video>
       <audio id="video-audio" hidden></audio>
@@ -38,16 +64,56 @@
           <button id="video-addlist" class="btn">＋ Lista</button>
         </span>
       </div>
-      <div id="video-channel" class="muted"></div>
+      <div id="video-channel" class="chan-row"></div>
       <details><summary>Descripción</summary><div id="video-desc" class="desc"></div></details>
     </div>
     <div id="video-status" class="msg"></div>
     <div id="video-grid" class="grid"></div>
   </section>
 
+  <!-- SHORTS -->
+  <section id="view-shorts" class="view">
+    <form id="shorts-form" class="searchbar">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <input id="shorts-q" type="search" placeholder="Busca shorts… (ej: gatos graciosos)">
+      <button class="btn primary">Buscar</button>
+    </form>
+    <p class="muted" style="margin:0 4px 12px">También puedes ver los Shorts de un youtuber desde su canal.</p>
+    <div id="shorts-status" class="msg"></div>
+    <div id="shorts-grid" class="grid shorts-grid"></div>
+  </section>
+
+  <!-- CANALES -->
+  <section id="view-channels" class="view">
+    <form id="channel-form" class="searchbar">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <input id="channel-q" type="search" placeholder="Busca un youtuber o canal… (también @usuario)">
+      <button class="btn primary">Buscar</button>
+    </form>
+    <div id="channel-status" class="msg"></div>
+    <div id="channel-results" class="grid chan-grid"></div>
+    <h2 id="recent-title" hidden>Visitados recientemente</h2>
+    <div id="channel-recent" class="grid chan-grid"></div>
+  </section>
+
+  <!-- PÁGINA DE CANAL -->
+  <section id="view-channel" class="view">
+    <button id="ch-back" class="btn ghost"><svg class="ic"><use href="#i-back"/></svg> Volver</button>
+    <div id="ch-head" class="ch-head"></div>
+    <div id="ch-tabs" class="tabs">
+      <button data-tab="videos" class="active">Videos</button>
+      <button data-tab="shorts">Shorts</button>
+      <button data-tab="streams">En vivo</button>
+    </div>
+    <div id="ch-status" class="msg"></div>
+    <div id="ch-grid" class="grid"></div>
+    <div class="center"><button id="ch-more" class="btn" hidden>Cargar más</button></div>
+  </section>
+
   <!-- MÚSICA -->
   <section id="view-music" class="view">
-    <form id="music-form" class="toolbar">
+    <form id="music-form" class="searchbar">
+      <svg class="ic"><use href="#i-search"/></svg>
       <input id="music-q" type="search" placeholder="Busca canciones o artistas…">
       <button class="btn primary">Buscar</button>
     </form>
@@ -112,6 +178,30 @@
   </section>
 </main>
 
+</div><!-- /content -->
+</div><!-- /app -->
+
+<!-- Visor de Shorts -->
+<div id="shorts-viewer" class="sv" hidden>
+  <button id="sv-close" class="sv-btn sv-x" aria-label="Cerrar"><svg class="ic"><use href="#i-close"/></svg></button>
+  <div class="sv-stage">
+    <video id="sv-video" playsinline></video>
+    <audio id="sv-audio" hidden></audio>
+    <div id="sv-load" class="sv-load">Cargando…</div>
+    <div class="sv-info">
+      <button id="sv-chan" class="chan-link"></button>
+      <div id="sv-title" class="sv-title"></div>
+    </div>
+    <div class="sv-prog"><div id="sv-bar"></div></div>
+  </div>
+  <div class="sv-side">
+    <button id="sv-prev" class="sv-btn" aria-label="Anterior"><svg class="ic"><use href="#i-up"/></svg></button>
+    <button id="sv-fav" class="sv-btn" aria-label="Favorito"><svg class="ic"><use href="#i-favs"/></svg></button>
+    <button id="sv-mute" class="sv-btn" aria-label="Sonido"><svg class="ic"><use href="#i-vol"/></svg></button>
+    <button id="sv-next" class="sv-btn" aria-label="Siguiente"><svg class="ic"><use href="#i-down"/></svg></button>
+  </div>
+</div>
+
 <!-- Mini reproductor de música (siempre visible) -->
 <footer id="player-bar" hidden>
   <img id="pb-thumb" alt="">
@@ -131,6 +221,8 @@
 <script src="js/api.js"></script>
 <script src="js/sources.js"></script>
 <script src="js/videos.js"></script>
+<script src="js/channels.js"></script>
+<script src="js/shorts.js"></script>
 <script src="js/music.js"></script>
 <script src="js/library.js"></script>
 <script src="js/app.js"></script>

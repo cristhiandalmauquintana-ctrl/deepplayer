@@ -22,18 +22,23 @@ const Videos = (() => {
 
   function card(it) {
     const id = Api.idFromUrl(it.url);
-    const v = { id, title: it.title, thumb: it.thumbnail, sub: it.uploaderName || '' };
+    const v = { id, title: it.title, thumb: it.thumbnail, sub: it.uploaderName || '', channelId: it.channelId || '' };
     const fav = el('button', {
       class: 'fav', title: 'Favorito', text: Profile.isFav('video', id) ? '★' : '☆',
       onclick: e => { e.stopPropagation(); Profile.toggleFav(favItem(v)); }
     });
+    const chanKey = it.channelId || it.handle || '';
+    const sub = el('div', { class: 'sub' });
+    if (it.uploaderName && chanKey) sub.append(el('button', { class: 'chan', text: it.uploaderName, title: 'Ver canal', onclick: e => { e.stopPropagation(); Channels.open(chanKey); } }));
+    else sub.append(it.uploaderName || '');
+    if (it.views) sub.append(' · ' + fmtCount(it.views) + ' vistas');
     return el('div', { class: 'card', onclick: () => open(id, v) },
-      el('img', { src: it.thumbnail, alt: '', loading: 'lazy' }),
-      it.duration > 0 ? el('span', { class: 'dur', text: fmtDur(it.duration) }) : null,
+      el('div', { class: 'thumb' },
+        el('img', { src: it.thumbnail, alt: '', loading: 'lazy' }),
+        it.duration > 0 ? el('span', { class: 'dur', text: fmtDur(it.duration) }) : null,
+        it.duration > 0 && it.duration <= 61 ? el('span', { class: 'badge', text: 'SHORT' }) : null),
       fav,
-      el('div', { class: 'meta' },
-        el('div', { class: 'title', text: it.title }),
-        el('div', { class: 'sub', text: it.uploaderName || '' })));
+      el('div', { class: 'meta' }, el('div', { class: 'title', text: it.title }), sub));
   }
 
   function renderGrid(items) {
@@ -48,7 +53,8 @@ const Videos = (() => {
     if (id) return open(id);
     if (n === 20) { lastQ = q; }
     lastN = n;
-    setStatus('Buscando…');
+    setStatus('');
+    if (n === 20) { skeleton($('video-grid'), 8); Channels.suggest(q); }
     try {
       const items = await Api.search(q, 'videos', n);
       renderGrid(items);
@@ -161,7 +167,13 @@ const Videos = (() => {
     streams = s;
     current = { id: current.id, title: s.title, thumb: s.thumbnailUrl || current.thumb || '', sub: s.uploader || '' };
     $('video-title').textContent = s.title;
-    $('video-channel').textContent = (s.uploader || '') + (s.__base ? '  ·  ' + s.__base.replace('https://', '') : '');
+    const chanKey = s.channelId || s.handle || '';
+    const box = $('video-channel');
+    box.replaceChildren();
+    if (s.uploader) box.append(chanKey
+      ? el('button', { class: 'chan-link', title: 'Ver canal', onclick: () => Channels.open(chanKey) }, el('span', { class: 'avatar', style: 'width:34px;height:34px;font-size:15px', text: s.uploader[0].toUpperCase() }), s.uploader)
+      : el('span', { text: s.uploader }));
+    if (s.__base) box.append(el('span', { class: 'muted', text: '· ' + s.__base.replace('https://', '') }));
     $('video-desc').textContent = new DOMParser().parseFromString(s.description || '', 'text/html').body.textContent;
     refreshFav();
     Profile.addHistory(favItem(current));
@@ -185,7 +197,7 @@ const Videos = (() => {
     retries = 0;
     $('video-player').hidden = false;
     $('video-title').textContent = current.title || 'Cargando…';
-    $('video-channel').textContent = '';
+    $('video-channel').replaceChildren();
     $('video-desc').textContent = '';
     setStatus('Cargando video…');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -215,5 +227,5 @@ const Videos = (() => {
     a.addEventListener('error', () => { if (a.getAttribute('src')) onFail('falló el audio'); });
   }
 
-  return { init, open: id => open(id), item: () => (current ? favItem(current) : null) };
+  return { init, open: (id, meta) => open(id, meta), card, item: () => (current ? favItem(current) : null) };
 })();

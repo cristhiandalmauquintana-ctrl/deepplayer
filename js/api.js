@@ -31,15 +31,19 @@ const Api = (() => {
   };
   const remoteReady = isRender ? loadRemote() : Promise.resolve();
   const localBase = () => remoteBase || trim(Store.get('local', ''));
-  let aliveAt = 0, aliveVal = false;
-  async function localAlive() {
-    if (Date.now() - aliveAt < 10000) return aliveVal;
+  let aliveAt = 0, aliveVal = false, alivePromise = null;
+  // Varias partes de la página preguntan a la vez: comparten la misma comprobación en curso.
+  function localAlive() {
+    if (alivePromise && Date.now() - aliveAt < 10000) return alivePromise;
     aliveAt = Date.now();
-    await remoteReady;
-    const ping = () => fetch(localBase() + '/api/ping', { signal: AbortSignal.timeout(7000) }).then(r => r.ok).catch(() => false);
-    aliveVal = await ping();
-    if (!aliveVal && isRender && Date.now() - remoteAt > 60000) { await loadRemote(); aliveVal = await ping(); }
-    return aliveVal;
+    alivePromise = (async () => {
+      await remoteReady;
+      const ping = () => fetch(localBase() + '/api/ping', { signal: AbortSignal.timeout(7000) }).then(r => r.ok).catch(() => false);
+      aliveVal = await ping();
+      if (!aliveVal && isRender && Date.now() - remoteAt > 60000) { await loadRemote(); aliveVal = await ping(); }
+      return aliveVal;
+    })();
+    return alivePromise;
   }
   async function localGet(path) {
     const r = await fetch(localBase() + '/api' + path, { signal: AbortSignal.timeout(100000) });
@@ -154,6 +158,46 @@ const Api = (() => {
     return s;
   }
 
+  // ---------- Canales ----------
+  const chst = { key: '', items: [], cont: '', more: false };
+  async function localChannel(id, tab, n) { return localGet('/channel?id=' + encodeURIComponent(id) + '&tab=' + tab + '&n=' + n); }
+  async function localChannelSearch(q) { const j = await localGet('/channels?q=' + encodeURIComponent(q)); return j.items || []; }
+
+  const absUrl = (base, u) => !u ? '' : u.startsWith('//') ? 'https:' + u : u.startsWith('/') ? base + u : u;
+  const bestThumb = (base, arr) => { const a = (arr || []).filter(t => t && t.url); const t = a.sort((x, y) => (y.width || 0) - (x.width || 0))[0]; return t ? absUrl(base, t.url) : ''; };
+
+  async function invUcid(id) {
+    if (/^UC[\w-]{22}$/.test(id)) return id;
+    const j = await invGet('/api/v1/resolveurl?url=' + encodeURIComponent('https://www.youtube.com/' + id));
+    if (j && j.ucid) return j.ucid;
+    throw new Error('canal no encontrado');
+  }
+  // Respaldo: Invidious (puede fallar o no tener la pestaña de shorts).
+  async function invChannel(id, tab, more) {
+    const ucid = await invUcid(id);
+    const info = await invGet('/api/v1/channels/' + ucid);
+    const b = info.__base;
+    const q = more && chst.cont ? '?continuation=' + encodeURIComponent(chst.cont) : '';
+    const j = await invGet('/api/v1/channels/' + ucid + '/' + tab + q);
+    const vids = Array.isArray(j) ? j : (j.videos || []);
+    const items = vids.filter(v => v.videoId).map(v => ({
+      type: 'stream', url: '/watch?v=' + v.videoId, title: v.title, thumbnail: thumb(v.videoId),
+      uploaderName: v.author || info.author || '', channelId: ucid, duration: v.lengthSeconds || 0, views: v.viewCount || 0, short: tab === 'shorts'
+    }));
+    chst.cont = Array.isArray(j) ? '' : (j.continuation || '');
+    return {
+      channel: { id: ucid, name: info.author || '', handle: '', avatar: bestThumb(b, info.authorThumbnails), banner: bestThumb(b, info.authorBanners), subs: info.subCount || 0, desc: info.description || '' },
+      items, tab
+    };
+  }
+  async function invChannelSearch(q) {
+    const arr = await invGet('/api/v1/search?type=channel&q=' + encodeURIComponent(q));
+    const b = arr.__base;
+    return arr.filter(c => c.type === 'channel' && c.authorId).map(c => ({
+      id: c.authorId, name: c.author || '', handle: '', avatar: bestThumb(b, c.authorThumbnails), subs: c.subCount || 0, desc: c.description || ''
+    }));
+  }
+
   // ---------- utilidades ----------
   function idFromUrl(u) {
     try { return new URL(u, 'https://x.invalid').searchParams.get('v'); } catch { return null; }
@@ -178,7 +222,7 @@ const Api = (() => {
   return {
     idFromUrl, parseVideoLink, setInstance,
     hasLocal: localAlive,
-    setLocal: url => { Store.set('local', url ? trim(url) : ''); aliveAt = 0; },
+    setLocal: url => { Store.set('local', url ? trim(url) : ''); aliveAt = 0; alivePromise = null; },
     getLocal: () => Store.get('local', ''),
     current: () => current() || Store.get('instance_ok', '') || PIPED[0],
     search: async (q, filter, n = 20) => {
@@ -209,6 +253,27 @@ const Api = (() => {
       return pst.items;
     },
     hasMore: () => pst.more,
+    // Canal de YouTube: info + videos | shorts | streams. n = cuantos pedir en total (servidor propio) o "mas" = pagina siguiente (respaldo).
+    channel: async (id, tab = 'videos', n = 24) => {
+      if (await localAlive()) {
+        try { const r = await localChannel(id, tab, n); chst.more = r.items.length >= n && n < 90; chst.key = ''; return r; }
+        catch (e) { console.warn('[DeepPlayer] servidor propio:', e.message); }
+      }
+      const key = id + '|' + tab, more = n > 24 && chst.key === key;
+      if (!more) { chst.items = []; chst.cont = ''; }
+      const r = await invChannel(id, tab, more);
+      const seen = new Set(chst.items.map(i => i.url));
+      chst.items = chst.items.concat(r.items.filter(i => !seen.has(i.url)));
+      chst.key = key; chst.more = !!chst.cont;
+      return { ...r, items: chst.items };
+    },
+    hasMoreChannel: () => chst.more,
+    searchChannels: async q => {
+      if (await localAlive()) {
+        try { const r = await localChannelSearch(q); if (r.length) return r; } catch (e) { console.warn('[DeepPlayer] servidor propio:', e.message); }
+      }
+      return invChannelSearch(q);
+    },
     streams: async (id, skip = []) => {
       if (!skip.includes('local') && await localAlive()) {
         try { return await localStreams(id); } catch (e) { console.warn('[DeepPlayer] servidor propio:', e.message); }

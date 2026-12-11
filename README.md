@@ -36,3 +36,10 @@ El botón **Abrir en página completa** abre DeepPlayer en una pestaña `about:b
 - La versión publicada en Render no tiene `server.py`: usa Piped e Invidious públicos, que YouTube bloquea a menudo.
 - Para que la versión publicada use tu equipo hace falta exponer `server.py` con un túnel https y pegar esa URL en **Perfil → Servidor de video**. Todo el tráfico de video pasaría por tu conexión.
 - Saltarse los anuncios va contra los términos de servicio de YouTube.
+
+## Novedades (v2)
+- **Canales**: busca un youtuber (o `@usuario`) y mira su página: videos, **Shorts** y directos, sin cuenta ni seguir a nadie. En cada tarjeta, el nombre del canal es un enlace.
+- **Visor de Shorts**: pantalla vertical; flechas ↑/↓ (o `j`/`k`), rueda o deslizar para cambiar; `m` silencia; `Esc` cierra.
+- **Enlace directo a un canal**: `https://TU-SITIO/#c/@usuario`.
+- Nuevo diseño: barra lateral (barra inferior en móvil), tarjetas más limpias y carga con esqueletos.
+- Con el servidor propio los canales usan yt-dlp; sin él se intenta con Invidious (puede fallar).

@@ -23,6 +23,20 @@ function el(tag, props = {}, ...kids) {
   return n;
 }
 
+// "1,2 M", "340 mil", "980"
+function fmtCount(n) {
+  n = +n || 0;
+  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace('.', ',') + ' M';
+  if (n >= 1e3) return (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace('.', ',') + ' mil';
+  return String(n);
+}
+
+// Placeholders animados mientras carga una lista.
+function skeleton(box, n = 8, tall = false) {
+  box.replaceChildren();
+  for (let i = 0; i < n; i++) box.append(el('div', { class: 'skel' + (tall ? ' tall' : '') }));
+}
+
 function fmtDur(s) {
   if (!s || s < 0) return '';
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = Math.floor(s % 60);
