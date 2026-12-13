@@ -435,6 +435,8 @@ class Server(ThreadingHTTPServer):
 # ---------- DeepNode: un telefono carga las paginas ----------
 import queue as _q, secrets as _s
 _NODOKEY = Path.home() / "deepnode-key"
+_PAIRFILE = Path(__file__).resolve().parent / ".deepnode-pair"   # codigo de emparejamiento: lo crea "python3 server.py codigo"
+_pairfail = {"n": 0, "hasta": 0.0}
 _nodo = {"visto": 0.0, "cola": _q.Queue(maxsize=20), "esperando": {}}
 
 
@@ -464,6 +466,7 @@ def _nodo_get(self):
         try:
             _nodo["cola"].put_nowait({"id": ident, "url": u})
             if not slot["ev"].wait(35):
+                print("nodo: sin respuesta del telefono en 35 s:", u[:90], flush=True)
                 self.send_json({"error": "El telefono tardo demasiado"}, 504)
             elif slot["r"]["status"] != 200:
                 self.send_json({"error": str(slot["r"]["body"])[:200]}, 502)
@@ -482,19 +485,51 @@ def _nodo_get(self):
     return True
 
 
+def _nodo_pair(self, cuerpo):
+    """El telefono cambia el codigo de la PC (de un solo uso, 10 min) por la clave del nodo."""
+    import hmac
+    ahora = time.time()
+    if ahora < _pairfail["hasta"]:
+        return self.send_json({"error": "demasiados intentos, espera unos minutos"}, 429)
+    try:
+        dado = str(json.loads(cuerpo).get("code", "")).upper().replace("-", "").replace(" ", "")
+        guardado, vence = _PAIRFILE.read_text().split()
+        ok = bool(dado) and float(vence) > ahora and hmac.compare_digest(dado.encode(), guardado.encode())
+    except Exception:
+        ok = False
+    if ok:
+        try:
+            _PAIRFILE.unlink()
+        except OSError:
+            pass
+        _pairfail.update(n=0, hasta=0.0)
+        return self.send_json({"nk": nodo_key()})
+    _pairfail["n"] += 1
+    if _pairfail["n"] >= 5:
+        _pairfail.update(n=0, hasta=ahora + 600)
+    self.send_json({"error": "codigo incorrecto o vencido"}, 403)
+
+
 def _nodo_post(self):
     ruta = urllib.parse.urlsplit(self.path).path
-    if ruta not in (_pre() + "/node/poll", _pre() + "/node/result"):
+    if ruta not in (_pre() + "/node/poll", _pre() + "/node/result", _pre() + "/node/pair"):
         return False
     import hmac
     n = int(self.headers.get("Content-Length", 0))
     cuerpo = self.rfile.read(n) if 0 < n <= 6_000_000 else b""
-    if not hmac.compare_digest(self.headers.get("X-Node-Key", ""), nodo_key()):
+    if ruta.endswith("/pair"):
+        _nodo_pair(self, cuerpo)
+    elif not hmac.compare_digest(self.headers.get("X-Node-Key", ""), nodo_key()):
         self.send_json({"error": "no autorizado"}, 403)
     elif ruta.endswith("/poll"):
         _nodo["visto"] = time.time()
         try:
-            self.send_json(_nodo["cola"].get(timeout=25))
+            while True:   # se saltan los pedidos de gente que ya se fue
+                job = _nodo["cola"].get(timeout=25)
+                if job["id"] in _nodo["esperando"]:
+                    break
+            print("nodo: pedido enviado al telefono:", job["url"][:90], flush=True)
+            self.send_json(job)
         except _q.Empty:
             self.send_response(204)
             self.send_header("Content-Length", "0")
@@ -504,6 +539,7 @@ def _nodo_post(self):
         try:
             r = json.loads(cuerpo)
             slot = _nodo["esperando"].get(r["id"])
+            print("nodo: resultado del telefono:", r["status"], len(str(r["body"])), "bytes", "(nadie esperaba)" if not slot else "", flush=True)
             if slot:
                 slot["r"] = {"status": int(r["status"]), "body": str(r["body"])}
                 slot["ev"].set()
@@ -533,6 +569,18 @@ Handler.do_GET, Handler.do_POST = _do_get, _do_post
 
 
 if __name__ == "__main__":
+    import sys
+    if sys.argv[1:2] == ["codigo"]:
+        c = "".join(_s.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(8))
+        _PAIRFILE.write_text(c + " " + str(time.time() + 600))
+        _PAIRFILE.chmod(0o600)
+        try:
+            st = _PAIRFILE.parent.stat()
+            os.chown(_PAIRFILE, st.st_uid, st.st_gid)   # si lo corres como root, que el servicio pueda leerlo
+        except OSError:
+            pass
+        print("Codigo de emparejamiento (vale 10 minutos, un solo uso): %s-%s" % (c[:4], c[4:]))
+        raise SystemExit
     print("yt-dlp:", YTDLP, "(OK)" if ytdlp_ok() else "(NO ENCONTRADO)")
     print("Carriles yt-dlp: %d de video + %d de búsqueda/canales" % (SLOTS_HEAVY, SLOTS_LIGHT))
     print("JS runtime:", js_args() or "ninguno (YouTube puede fallar)")
