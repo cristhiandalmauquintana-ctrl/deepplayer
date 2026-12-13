@@ -16,7 +16,41 @@ UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chr
 ID_RE = re.compile(r"^[\w-]{11}$")
 CH_RE = re.compile(r"^(UC[\w-]{22}|@[\w.\-]{1,60})$")   # id de canal o @usuario
 KEY = os.environ.get("KEY", "")                      # clave secreta; con clave solo se expone la API
-MAX_HEIGHT = int(os.environ.get("MAX_HEIGHT", "480"))  # menos calidad = menos subida de internet
+MAX_HEIGHT = int(os.environ.get("MAX_HEIGHT", "480"))  # calidad maxima para quien pasa del cupo (menos subida de internet)
+# Las primeras PREMIUM_VIEWERS personas activas reciben conexion optima; las demas, calidad reducida y un tope de descarga.
+PREMIUM_VIEWERS = int(os.environ.get("PREMIUM_VIEWERS", "3"))
+MAX_HEIGHT_PREMIUM = int(os.environ.get("MAX_HEIGHT_PREMIUM", "720"))
+REDUCED_KBPS = int(os.environ.get("REDUCED_KBPS", "1500"))   # KB/s por conexion para el resto; 0 = sin tope
+VIEWER_TTL = 45   # segundos sin actividad para dejar de contar a una persona
+_viewers = {}     # ip -> [primera vez, ultima vez]
+_viewers_lock = threading.Lock()
+
+
+def viewer_ip(h):
+    return (h.headers.get("CF-Connecting-IP") or h.client_address[0]).strip()
+
+
+def viewer_premium(ip):
+    """True si esta persona esta entre las primeras PREMIUM_VIEWERS que llevan mas tiempo activas."""
+    now = time.time()
+    with _viewers_lock:
+        for k in [k for k, v in _viewers.items() if now - v[1] > VIEWER_TTL]:
+            del _viewers[k]
+        v = _viewers.setdefault(ip, [now, now])
+        v[1] = now
+        return ip in sorted(_viewers, key=lambda k: _viewers[k][0])[:PREMIUM_VIEWERS]
+
+
+def streams_para(ip, val):
+    """Recorta la lista de calidades segun el nivel de esa persona (la copia guardada en cache queda completa)."""
+    tope = MAX_HEIGHT_PREMIUM if viewer_premium(ip) else MAX_HEIGHT
+    todos = val.get("videoStreams") or []
+    ok = [f for f in todos if not f.get("h") or f["h"] <= tope]
+    if not ok and todos:
+        ok = [min(todos, key=lambda f: f.get("h") or 10**5)]
+    out = dict(val)
+    out["videoStreams"] = ok
+    return out
 # Dos carriles para que una búsqueda no espere detrás de una extracción de video (lo más lento).
 # Se pueden ajustar en ~/.deepplayer.env (p. ej. SLOTS_HEAVY=4) sin tocar el código.
 SLOTS_HEAVY = int(os.environ.get("SLOTS_HEAVY", "3"))  # yt-dlp extrayendo streams de video
@@ -258,9 +292,9 @@ def streams(vid):
         short_side = min(f.get("width") or 10**5, f.get("height") or 10**5)   # los shorts son verticales: 360p = 360x640
         if short_side == 10**5:
             short_side = f.get("height") or 0
-        if vc != "none" and f.get("ext") == "mp4" and short_side <= MAX_HEIGHT:
+        if vc != "none" and f.get("ext") == "mp4" and short_side <= MAX_HEIGHT_PREMIUM:
             h = short_side
-            video.append({"url": proxied(f), "quality": ("%sp" % h) if h else (f.get("format_note") or "?"),
+            video.append({"h": h, "url": proxied(f), "quality": ("%sp" % h) if h else (f.get("format_note") or "?"),
                           "mimeType": "video/mp4", "videoOnly": ac == "none", "codec": vc})
         elif vc == "none" and ac != "none" and f.get("ext") in ("m4a", "mp4", "webm"):
             audio.append({"url": proxied(f), "mimeType": "audio/webm" if f.get("ext") == "webm" else "audio/mp4",
@@ -350,7 +384,9 @@ class Handler(SimpleHTTPRequestHandler):
             st["avg_stream_secs"] = round(secs / n, 1) if n else None
             st["uptime_min"] = int((time.time() - STARTED) / 60)
             st["cache_items"] = len(_cache)
-            st["config"] = {"SLOTS_HEAVY": SLOTS_HEAVY, "SLOTS_LIGHT": SLOTS_LIGHT, "QUEUE_WAIT": QUEUE_WAIT, "MAX_HEIGHT": MAX_HEIGHT}
+            st["config"] = {"SLOTS_HEAVY": SLOTS_HEAVY, "SLOTS_LIGHT": SLOTS_LIGHT, "QUEUE_WAIT": QUEUE_WAIT, "MAX_HEIGHT": MAX_HEIGHT,
+                            "PREMIUM_VIEWERS": PREMIUM_VIEWERS, "MAX_HEIGHT_PREMIUM": MAX_HEIGHT_PREMIUM, "REDUCED_KBPS": REDUCED_KBPS}
+            st["viewers_activos"] = len(_viewers)
             return self.send_json(st)
         if path == "search":
             q = qs.get("q", [""])[0].strip()
@@ -380,7 +416,7 @@ class Handler(SimpleHTTPRequestHandler):
             vid = path[8:]
             if not ID_RE.match(vid):
                 return self.send_json({"error": "id no válido"}, 400)
-            return self.send_json(cached("v:" + vid, streams_ttl, lambda: streams(vid)))
+            return self.send_json(streams_para(viewer_ip(self), cached("v:" + vid, streams_ttl, lambda: streams(vid))))
         if path == "proxy":
             return self.proxy(qs)
         self.send_json({"error": "no existe"}, 404)
@@ -409,6 +445,7 @@ class Handler(SimpleHTTPRequestHandler):
         except (urllib.error.URLError, OSError) as e:
             bump("proxy_err")
             return self.send_json({"error": "no se pudo conectar con YouTube: %s" % e}, 502)
+        lento = REDUCED_KBPS > 0 and not viewer_premium(viewer_ip(self))
         try:
             self.send_response(resp.status)
             for h in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
@@ -416,11 +453,17 @@ class Handler(SimpleHTTPRequestHandler):
                     self.send_header(h, resp.headers[h])
             self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
+            t0, enviado = time.time(), 0
             while True:
-                chunk = resp.read(64 * 1024)
+                chunk = resp.read(256 * 1024)
                 if not chunk:
                     break
                 self.wfile.write(chunk)
+                if lento:   # el resto de gente baja mas despacio para no ahogar a los primeros
+                    enviado += len(chunk)
+                    espera = enviado / (REDUCED_KBPS * 1024) - (time.time() - t0)
+                    if espera > 0:
+                        time.sleep(espera)
         except (BrokenPipeError, ConnectionResetError):
             pass
         finally:
