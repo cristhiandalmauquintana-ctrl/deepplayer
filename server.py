@@ -17,24 +17,74 @@ ID_RE = re.compile(r"^[\w-]{11}$")
 CH_RE = re.compile(r"^(UC[\w-]{22}|@[\w.\-]{1,60})$")   # id de canal o @usuario
 KEY = os.environ.get("KEY", "")                      # clave secreta; con clave solo se expone la API
 MAX_HEIGHT = int(os.environ.get("MAX_HEIGHT", "480"))  # menos calidad = menos subida de internet
-_ytdlp_slots = threading.BoundedSemaphore(2)          # máximo 2 yt-dlp a la vez
+# Dos carriles para que una búsqueda no espere detrás de una extracción de video (lo más lento).
+# Se pueden ajustar en ~/.deepplayer.env (p. ej. SLOTS_HEAVY=4) sin tocar el código.
+SLOTS_HEAVY = int(os.environ.get("SLOTS_HEAVY", "3"))  # yt-dlp extrayendo streams de video
+SLOTS_LIGHT = int(os.environ.get("SLOTS_LIGHT", "4"))  # yt-dlp con búsquedas y canales
+QUEUE_WAIT = int(os.environ.get("QUEUE_WAIT", "75"))   # segundos máximos esperando turno (el navegador se rinde a los 100)
+_slots = {"heavy": threading.BoundedSemaphore(SLOTS_HEAVY), "light": threading.BoundedSemaphore(SLOTS_LIGHT)}
 
-_cache = {}
+_cache = {}        # clave -> (cuando se guardó, valor, cuando caduca)
+_inflight = {}     # clave -> petición en curso (para no repetir el mismo trabajo)
 _lock = threading.Lock()
 
+STATS = {"hits": 0, "misses": 0, "joined": 0, "stale": 0, "ytdlp_ok": 0, "ytdlp_err": 0, "busy": 0,
+         "proxy_open": 0, "proxy_total": 0, "proxy_err": 0, "active_heavy": 0, "active_light": 0,
+         "waiting_heavy": 0, "waiting_light": 0, "heavy_secs": 0.0, "heavy_n": 0}
+_stats_lock = threading.Lock()
+STARTED = time.time()
 
-def cached(key, ttl, fn):
+
+def bump(key, n=1):
+    with _stats_lock:
+        STATS[key] += n
+
+
+def cached(key, ttl, fn, stale=0):
+    """Guarda el resultado de fn(). Si varias personas piden lo mismo a la vez, solo una trabaja y las demás esperan ese resultado.
+    ttl puede ser un número de segundos o una función que lo calcula a partir del resultado.
+    stale: si fn falla, se sirve la copia vieja si caducó hace menos de estos segundos."""
     with _lock:
         hit = _cache.get(key)
-        if hit and time.time() - hit[0] < ttl:
+        if hit and time.time() < hit[2]:
+            STATS["hits"] += 1
             return hit[1]
-    val = fn()
-    with _lock:
-        _cache[key] = (time.time(), val)
-        if len(_cache) > 300:
-            for k in sorted(_cache, key=lambda k: _cache[k][0])[:100]:
-                _cache.pop(k, None)
-    return val
+        job = _inflight.get(key)
+        leader = job is None
+        if leader:
+            job = _inflight[key] = {"ev": threading.Event(), "val": None, "err": None}
+    if not leader:
+        bump("joined")
+        if not job["ev"].wait(timeout=QUEUE_WAIT + 110):
+            raise RuntimeError("tardó demasiado")
+        if job["err"] is not None:
+            raise job["err"]
+        return job["val"]
+    bump("misses")
+    try:
+        val = fn()
+        life = ttl(val) if callable(ttl) else ttl
+        now = time.time()
+        with _lock:
+            _cache[key] = (now, val, now + life)
+            if len(_cache) > 400:
+                for k in sorted(_cache, key=lambda k: _cache[k][0])[:100]:
+                    _cache.pop(k, None)
+        job["val"] = val
+        return val
+    except Exception as e:
+        with _lock:
+            old = _cache.get(key)
+        if stale and old and time.time() < old[2] + stale:
+            bump("stale")
+            job["val"] = old[1]
+            return old[1]
+        job["err"] = e
+        raise
+    finally:
+        with _lock:
+            _inflight.pop(key, None)
+        job["ev"].set()
 
 
 def ytdlp_ok():
@@ -51,20 +101,35 @@ def js_args():
     return []
 
 
-def run_json(args, timeout):
+def run_json(args, timeout, lane="light"):
     if not ytdlp_ok():
         raise RuntimeError("yt-dlp no está instalado en " + YTDLP)
-    if not _ytdlp_slots.acquire(timeout=60):
+    sem = _slots[lane]
+    bump("waiting_" + lane)
+    got = sem.acquire(timeout=QUEUE_WAIT)
+    bump("waiting_" + lane, -1)
+    if not got:
+        bump("busy")
         raise RuntimeError("servidor ocupado, intenta otra vez")
+    bump("active_" + lane)
+    t0 = time.time()
     try:
-        p = subprocess.run([YTDLP, "--no-warnings", "-J", *args], capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run([YTDLP, "--no-warnings", "--socket-timeout", "15", "-J", *args],
+                           capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
+        bump("ytdlp_err")
         raise RuntimeError("yt-dlp tardó demasiado")
     finally:
-        _ytdlp_slots.release()
+        sem.release()
+        bump("active_" + lane, -1)
+    if lane == "heavy":
+        bump("heavy_secs", time.time() - t0)
+        bump("heavy_n")
     if p.returncode != 0:
+        bump("ytdlp_err")
         lines = [l for l in p.stderr.strip().splitlines() if l.strip()]
         raise RuntimeError(lines[-1] if lines else "yt-dlp falló")
+    bump("ytdlp_ok")
     return json.loads(p.stdout)
 
 
@@ -184,7 +249,7 @@ def proxied(f):
 
 
 def streams(vid):
-    j = run_json(["--no-playlist", *js_args(), "https://www.youtube.com/watch?v=" + vid], 90)
+    j = run_json(["--no-playlist", *js_args(), "https://www.youtube.com/watch?v=" + vid], 90, "heavy")
     video, audio = [], []
     for f in j.get("formats") or []:
         if not f.get("url") or f.get("protocol") not in ("https", "http"):
@@ -207,60 +272,17 @@ def streams(vid):
             "videoStreams": video, "audioStreams": audio, "relatedStreams": []}
 
 
-# ---------- recomendaciones por usuario ----------
-DATOS = Path.home() / "deepplayer-data"      # fuera del repositorio: nunca se sube a GitHub
-_recs_lock = threading.Lock()
-USER_RE = re.compile(r"^[\w.-]{3,30}$")
-
-
-def recomendar(historial):
-    subs = [h["sub"] for h in historial if h["sub"]]
-    top = sorted(dict.fromkeys(subs), key=subs.count, reverse=True)[:2]
-    vistos = {h["id"] for h in historial}
-    out = {"videos": [], "shorts": [], "music": []}
-    for artista in top:
-        for tipo, extra in (("videos", ""), ("music", " canciones"), ("shorts", " #shorts")):
-            try:
-                items = cached("r:" + artista + extra, 3600, lambda: search(artista + extra, 20))["items"]
-            except Exception:
-                continue
-            n = 0
-            for it in items:
-                vid, dur = it["url"][-11:], it["duration"]
-                corto = 0 < dur <= 60
-                if vid in vistos or corto != (tipo == "shorts") or n >= 6:
-                    continue
-                vistos.add(vid)
-                n += 1
-                out[tipo].append({"type": "music" if tipo == "music" else "video", "id": vid,
-                                  "title": it["title"], "thumb": it["thumbnail"], "sub": it["uploaderName"]})
-    return out
-
-
-def usuario(d):
-    nombre = str(d.get("user", "")).strip().lower()
-    if not USER_RE.match(nombre):
-        raise ValueError("Usa de 3 a 30 letras, numeros, punto o guion")
-    DATOS.mkdir(mode=0o700, exist_ok=True)
-    ruta = DATOS / (nombre + ".json")
-    with _recs_lock:
-        if d.get("borrar"):
-            ruta.unlink(missing_ok=True)
-            return {"ok": True}
-        if not ruta.exists() and len(list(DATOS.glob("*.json"))) >= 200:
-            raise ValueError("No caben mas usuarios")
-        data = json.loads(ruta.read_text()) if ruta.exists() else {"historial": [], "recs": None}
-        nuevos = [{"id": str(h["id"]), "title": str(h.get("title", ""))[:150], "sub": str(h.get("sub", ""))[:80]}
-                  for h in list(d.get("historial") or [])[:60] if ID_RE.match(str(h.get("id", "")))]
-        ids = {h["id"] for h in nuevos}
-        junto = (nuevos + [h for h in data["historial"] if h["id"] not in ids])[:60]
-        if d.get("actualizar") or data["recs"] is None or not any(data["recs"].values()):
-            data["recs"] = recomendar(junto)          # reemplaza las anteriores
-        data["historial"] = junto
-        tmp = ruta.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data))
-        os.replace(tmp, ruta)
-        return {"recs": data["recs"]}
+def streams_ttl(val):
+    """Los enlaces de googlevideo traen su caducidad (expire=). Se guardan hasta poco antes, máximo 4 h."""
+    now = time.time()
+    exps = []
+    for f in (val.get("videoStreams") or []) + (val.get("audioStreams") or []):
+        m = re.search(r"expire(?:=|%3D|/)(\d{9,11})", urllib.parse.unquote(f.get("url", "")))
+        if m:
+            exps.append(int(m.group(1)))
+    if not exps:
+        return 1200
+    return max(300, min(4 * 3600, min(exps) - now - 900))
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -295,17 +317,6 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_error(404)
         super().do_HEAD()
 
-    def do_POST(self):
-        if self.path != ("/" + KEY if KEY else "") + "/api/user":
-            return self.send_error(404)
-        try:
-            n = int(self.headers.get("Content-Length", 0))
-            if not 0 < n <= 30000:
-                raise ValueError("peticion demasiado grande")
-            self.send_json(usuario(json.loads(self.rfile.read(n))))
-        except Exception as e:
-            self.send_json({"error": str(e)}, 400)
-
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         if KEY:
@@ -330,7 +341,17 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "ping":
             if not ytdlp_ok():
                 return self.send_json({"error": "yt-dlp no instalado"}, 503)
-            return self.send_json({"ok": True})
+            return self.send_json({"ok": True, "busy": STATS["active_heavy"] + STATS["active_light"]})
+        if path == "stats":
+            with _stats_lock:
+                st = dict(STATS)
+            n = st.pop("heavy_n") or 0
+            secs = st.pop("heavy_secs")
+            st["avg_stream_secs"] = round(secs / n, 1) if n else None
+            st["uptime_min"] = int((time.time() - STARTED) / 60)
+            st["cache_items"] = len(_cache)
+            st["config"] = {"SLOTS_HEAVY": SLOTS_HEAVY, "SLOTS_LIGHT": SLOTS_LIGHT, "QUEUE_WAIT": QUEUE_WAIT, "MAX_HEIGHT": MAX_HEIGHT}
+            return self.send_json(st)
         if path == "search":
             q = qs.get("q", [""])[0].strip()
             if not q:
@@ -339,7 +360,7 @@ class Handler(SimpleHTTPRequestHandler):
                 n = max(20, min(100, int(qs.get("n", ["20"])[0])))
             except ValueError:
                 n = 20
-            return self.send_json(cached("s:%d:%s" % (n, q.lower()), 600, lambda: search(q, n)))
+            return self.send_json(cached("s:%d:%s" % (n, q.lower()), 1800, lambda: search(q, n), stale=7200))
         if path == "channel":
             cid = qs.get("id", [""])[0].strip()
             tab = qs.get("tab", ["videos"])[0]
@@ -349,22 +370,30 @@ class Handler(SimpleHTTPRequestHandler):
                 n = max(12, min(90, int(qs.get("n", ["24"])[0])))
             except ValueError:
                 n = 24
-            return self.send_json(cached("c:%s:%s:%d" % (cid, tab, n), 600, lambda: channel(cid, tab, n)))
+            return self.send_json(cached("c:%s:%s:%d" % (cid, tab, n), 1800, lambda: channel(cid, tab, n), stale=7200))
         if path == "channels":
             q = qs.get("q", [""])[0].strip()
             if not q:
                 return self.send_json({"error": "búsqueda vacía"}, 400)
-            return self.send_json(cached("cs:" + q.lower(), 900, lambda: search_channels(q, 12)))
+            return self.send_json(cached("cs:" + q.lower(), 3600, lambda: search_channels(q, 12), stale=7200))
         if path.startswith("streams/"):
             vid = path[8:]
             if not ID_RE.match(vid):
                 return self.send_json({"error": "id no válido"}, 400)
-            return self.send_json(cached("v:" + vid, 1200, lambda: streams(vid)))
+            return self.send_json(cached("v:" + vid, streams_ttl, lambda: streams(vid)))
         if path == "proxy":
             return self.proxy(qs)
         self.send_json({"error": "no existe"}, 404)
 
     def proxy(self, qs):
+        bump("proxy_open")
+        bump("proxy_total")
+        try:
+            return self._proxy(qs)
+        finally:
+            bump("proxy_open", -1)
+
+    def _proxy(self, qs):
         url = qs.get("u", [""])[0]
         host = urllib.parse.urlparse(url).hostname or ""
         if not url.startswith("https://") or not (host == "googlevideo.com" or host.endswith(".googlevideo.com")):
@@ -375,7 +404,11 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             resp = urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30)
         except urllib.error.HTTPError as e:
+            bump("proxy_err")
             return self.send_json({"error": "YouTube respondió HTTP %d" % e.code}, e.code)
+        except (urllib.error.URLError, OSError) as e:
+            bump("proxy_err")
+            return self.send_json({"error": "no se pudo conectar con YouTube: %s" % e}, 502)
         try:
             self.send_response(resp.status)
             for h in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
@@ -394,8 +427,14 @@ class Handler(SimpleHTTPRequestHandler):
             resp.close()
 
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128   # por defecto son 5: con varias personas y muchas conexiones cortas se perdían
+    daemon_threads = True
+
+
 if __name__ == "__main__":
     print("yt-dlp:", YTDLP, "(OK)" if ytdlp_ok() else "(NO ENCONTRADO)")
+    print("Carriles yt-dlp: %d de video + %d de búsqueda/canales" % (SLOTS_HEAVY, SLOTS_LIGHT))
     print("JS runtime:", js_args() or "ninguno (YouTube puede fallar)")
     print("DeepPlayer en http://%s:%d   (Ctrl+C para detener)" % (HOST, PORT))
-    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+    Server((HOST, PORT), Handler).serve_forever()
