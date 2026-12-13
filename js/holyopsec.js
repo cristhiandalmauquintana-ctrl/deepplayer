@@ -1,0 +1,67 @@
+// HolyOpSec: verificación inicial, selector YouTube / Películas y series y lista de sitios legales (data/sitios.json).
+(() => {
+  const $ = id => document.getElementById(id);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const gate = $('hos');
+
+  // ---------- pantalla de verificación ----------
+  const salir = () => { gate.classList.add('out'); setTimeout(() => { gate.hidden = true; }, 320); };
+  const elegir = vista => { salir(); App.show(vista); };
+
+  async function verificar() {
+    $('hos-ring').hidden = false; $('hos-elegir').hidden = true; $('hos-acc').hidden = true;
+    $('hos-estado').textContent = 'HolyOpSec está verificando la conexión con el servidor…';
+    const t0 = Date.now();
+    const ok = await Promise.race([Api.base().then(b => b !== null).catch(() => false), sleep(5000).then(() => false)]);
+    await sleep(Math.max(0, 1200 - (Date.now() - t0)));
+    $('hos-ring').hidden = true;
+    if (ok) { $('hos-estado').textContent = 'Conexión verificada.'; $('hos-elegir').hidden = false; }
+    else { $('hos-estado').textContent = 'No se pudo verificar la conexión con el servidor.'; $('hos-acc').hidden = false; }
+  }
+  $('hos-yt').onclick = () => elegir('videos');
+  $('hos-mv').onclick = () => elegir('movies');
+  $('hos-retry').onclick = () => { Api.setLocal(Api.getLocal()); verificar(); };   // setLocal reinicia la comprobación en caché
+  $('hos-skip').onclick = () => { $('hos-estado').textContent = 'Continuando sin verificar.'; $('hos-acc').hidden = true; $('hos-elegir').hidden = false; };
+  // Los enlaces directos (#c/@usuario, #music…) entran sin pasar por la pantalla.
+  if (location.hash.length > 1) gate.hidden = true; else verificar();
+
+  // ---------- Películas y series ----------
+  let sitios = [], cat = 'Todas', precio = 'todos', q = '';
+  const chips = $('mv-chips'), lista = $('mv-lista');
+
+  function abrir(s) {
+    if (s.abrir === 'externa') { window.open(s.url, '_blank', 'noopener'); return; }
+    $('mv-vt').textContent = s.nombre;
+    $('mv-vx').href = s.url;
+    $('mv-if').src = s.url;
+    $('mv-visor').hidden = false;
+  }
+  $('mv-vc').onclick = () => { $('mv-visor').hidden = true; $('mv-if').src = 'about:blank'; };
+
+  function pintar() {
+    chips.replaceChildren();
+    const cats = ['Todas', ...new Set(sitios.map(s => s.categoria))];
+    for (const c of cats) chips.append(el('button', { class: 'mv-chip' + (c === cat ? ' on' : ''), text: c, onclick: () => { cat = c; pintar(); } }));
+    for (const [k, t] of [['todos', 'Gratis y de pago'], ['gratis', 'Solo gratis'], ['pago', 'Solo de pago']])
+      chips.append(el('button', { class: 'mv-chip' + (precio === k ? ' on' : ''), text: t, onclick: () => { precio = k; pintar(); } }));
+
+    lista.replaceChildren();
+    const f = sitios.filter(s => (cat === 'Todas' || s.categoria === cat)
+      && (precio === 'todos' || (precio === 'gratis') === !!s.gratis)
+      && (!q || (s.nombre + ' ' + s.categoria).toLowerCase().includes(q)));
+    f.sort((a, b) => (a.abrir === 'externa') - (b.abrir === 'externa') || a.nombre.localeCompare(b.nombre));   // las livianas primero
+    if (!f.length) lista.append(el('p', { class: 'msg', text: 'No hay sitios con ese filtro.' }));
+    for (const s of f) lista.append(el('div', { class: 'mv-card' },
+      el('div', { class: 'mv-top' }, el('strong', { text: s.nombre }), el('span', { class: 'mv-tag ' + (s.gratis ? 'free' : 'paid'), text: s.gratis ? 'Gratis' : 'De pago' })),
+      el('div', { class: 'muted', text: s.categoria }),
+      s.nota ? el('div', { class: 'muted', text: s.nota }) : null,
+      s.abrir === 'externa' ? el('div', { class: 'mv-ext', text: 'Requiere apertura externa: ábrelo por tu cuenta en su página original.' }) : null,
+      el('button', { class: 'btn primary', text: s.abrir === 'externa' ? 'Ir al sitio' : 'Abrir aquí', onclick: () => abrir(s) })));
+  }
+
+  $('mv-q').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); pintar(); });
+  fetch('data/sitios.json', { cache: 'no-cache' }).then(r => r.json()).then(j => {
+    sitios = (j.sitios || []).filter(s => s && s.nombre && /^https:\/\//.test(s.url));
+    pintar();
+  }).catch(() => lista.append(el('p', { class: 'msg', text: 'No se pudo cargar la lista de sitios.' })));
+})();

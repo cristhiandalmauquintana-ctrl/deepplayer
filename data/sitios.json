@@ -1,0 +1,12 @@
+{
+  "_ayuda": "abrir: \"visor\" = se abre dentro de DeepPlayer (solo si el sitio permite incrustarse); \"externa\" = se abre en su propia pestaña. gratis: true/false. Ejemplos: revisa y cambia por tus sitios legales.",
+  "sitios": [
+    { "nombre": "Internet Archive: películas", "url": "https://archive.org/details/feature_films", "categoria": "Clásicos", "gratis": true, "abrir": "visor", "nota": "Dominio público" },
+    { "nombre": "Tubi", "url": "https://tubitv.com", "categoria": "Películas y series", "gratis": true, "abrir": "externa", "nota": "Con anuncios" },
+    { "nombre": "Pluto TV", "url": "https://pluto.tv", "categoria": "Películas y series", "gratis": true, "abrir": "externa", "nota": "Con anuncios" },
+    { "nombre": "Plex", "url": "https://watch.plex.tv", "categoria": "Películas y series", "gratis": true, "abrir": "externa", "nota": "Con anuncios" },
+    { "nombre": "Crunchyroll", "url": "https://www.crunchyroll.com", "categoria": "Anime", "gratis": false, "abrir": "externa", "nota": "Suscripción" },
+    { "nombre": "Netflix", "url": "https://www.netflix.com", "categoria": "Películas y series", "gratis": false, "abrir": "externa", "nota": "Suscripción" },
+    { "nombre": "Prime Video", "url": "https://www.primevideo.com", "categoria": "Películas y series", "gratis": false, "abrir": "externa", "nota": "Suscripción" }
+  ]
+}
