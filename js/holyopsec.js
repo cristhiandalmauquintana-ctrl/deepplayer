@@ -39,7 +39,7 @@
     f.removeAttribute('srcdoc'); f.src = 'about:blank';
     try {
       // La pagina la carga el telefono (DeepNode) y se muestra aqui ya limpia; sin allow-same-origin para que su codigo no toque DeepPlayer.
-      const base = await Api.base();
+      const base = await Api.basePelis();
       if (!base) throw new Error('sin servidor');
       const r = await fetch(base + '/api/page?u=' + encodeURIComponent(s.url), { signal: AbortSignal.timeout(40000) });
       if (!r.ok) throw new Error('telefono ' + r.status);

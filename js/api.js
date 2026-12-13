@@ -20,13 +20,17 @@ const Api = (() => {
 
   // ---------- Servidor propio (server.py + yt-dlp) ----------
   const isRender = location.hostname.endsWith('.onrender.com');
-  let remoteBase = '', remoteAt = 0;
+  let remoteBase = '', remotePelis = '', remoteAt = 0;
   // En Render la dirección del servidor se lee de server.json (rama "url"), que el servidor mantiene al día solo.
   const loadRemote = () => {
     remoteAt = Date.now();
     return fetch('https://raw.githubusercontent.com/cristhiandalmauquintana-ctrl/deepplayer/url/server.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' })
       .then(r => r.json())
-      .then(j => { if (/^https:\/\/[a-z0-9.-]+\/\w+$/i.test((j && j.url) || '')) remoteBase = j.url; })
+      .then(j => {
+        const ok = u => /^https:\/\/[a-z0-9.-]+\/\w+$/i.test(u || '');
+        if (ok(j && j.url)) remoteBase = j.url;
+        remotePelis = ok(j && j.pelis) ? j.pelis : '';   // segundo tunel solo para peliculas y series
+      })
       .catch(() => {});
   };
   const remoteReady = isRender ? loadRemote() : Promise.resolve();
@@ -223,6 +227,7 @@ const Api = (() => {
     idFromUrl, parseVideoLink, setInstance,
     hasLocal: localAlive,
     base: async () => ((await localAlive()) ? localBase() : null),
+    basePelis: async () => ((await localAlive()) ? (remotePelis || localBase()) : null),
     setLocal: url => { Store.set('local', url ? trim(url) : ''); aliveAt = 0; alivePromise = null; },
     getLocal: () => Store.get('local', ''),
     current: () => current() || Store.get('instance_ok', '') || PIPED[0],
