@@ -559,7 +559,7 @@ def _nodo_post(self):
         return False
     import hmac
     n = int(self.headers.get("Content-Length", 0))
-    cuerpo = self.rfile.read(n) if 0 < n <= 6_000_000 else b""
+    cuerpo = self.rfile.read(n) if 0 < n <= 16_000_000 else b""
     if ruta.endswith("/pair"):
         _nodo_pair(self, cuerpo)
     elif not hmac.compare_digest(self.headers.get("X-Node-Key", ""), nodo_key()):
