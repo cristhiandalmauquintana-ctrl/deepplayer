@@ -29,14 +29,31 @@
   let sitios = [], cat = 'Todas', precio = 'todos', q = '';
   const chips = $('mv-chips'), lista = $('mv-lista');
 
-  function abrir(s) {
+  let abrirId = 0;
+  async function abrir(s) {
     if (s.abrir === 'externa') { window.open(s.url, '_blank', 'noopener'); return; }
+    const id = ++abrirId, f = $('mv-if');
     $('mv-vt').textContent = s.nombre;
     $('mv-vx').href = s.url;
-    $('mv-if').src = s.url;
     $('mv-visor').hidden = false;
+    f.removeAttribute('srcdoc'); f.src = 'about:blank';
+    try {
+      // La pagina la carga el telefono (DeepNode) y se muestra aqui ya limpia; sin allow-same-origin para que su codigo no toque DeepPlayer.
+      const base = await Api.base();
+      if (!base) throw new Error('sin servidor');
+      const r = await fetch(base + '/api/page?u=' + encodeURIComponent(s.url), { signal: AbortSignal.timeout(40000) });
+      if (!r.ok) throw new Error('telefono ' + r.status);
+      const html = await r.text();
+      if (id !== abrirId) return;
+      f.setAttribute('sandbox', 'allow-scripts allow-forms allow-presentation');
+      f.srcdoc = html;
+    } catch {
+      if (id !== abrirId) return;
+      f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation');
+      f.src = s.url;   // sin telefono: como antes, directo
+    }
   }
-  $('mv-vc').onclick = () => { $('mv-visor').hidden = true; $('mv-if').src = 'about:blank'; };
+  $('mv-vc').onclick = () => { abrirId++; $('mv-visor').hidden = true; const f = $('mv-if'); f.removeAttribute('srcdoc'); f.src = 'about:blank'; };
 
   function pintar() {
     chips.replaceChildren();
