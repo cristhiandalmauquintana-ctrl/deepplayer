@@ -432,6 +432,106 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
 
 
+# ---------- DeepNode: un telefono carga las paginas ----------
+import queue as _q, secrets as _s
+_NODOKEY = Path.home() / "deepnode-key"
+_nodo = {"visto": 0.0, "cola": _q.Queue(maxsize=20), "esperando": {}}
+
+
+def nodo_key():
+    if not _NODOKEY.exists():
+        _NODOKEY.write_text(_s.token_urlsafe(24))
+        _NODOKEY.chmod(0o600)
+    return _NODOKEY.read_text().strip()
+
+
+def _pre():
+    return "/" + KEY if KEY else ""
+
+
+def _nodo_get(self):
+    p = urllib.parse.urlsplit(self.path)
+    if p.path != _pre() + "/api/page":
+        return False
+    u = urllib.parse.parse_qs(p.query).get("u", [""])[0]
+    if not re.match(r"^https?://", u) or len(u) > 2000:
+        self.send_json({"error": "direccion no valida"}, 400)
+    elif time.time() - _nodo["visto"] > 40:
+        self.send_json({"error": "El telefono no esta conectado"}, 503)
+    else:
+        ident, slot = _s.token_urlsafe(9), {"ev": threading.Event()}
+        _nodo["esperando"][ident] = slot
+        try:
+            _nodo["cola"].put_nowait({"id": ident, "url": u})
+            if not slot["ev"].wait(35):
+                self.send_json({"error": "El telefono tardo demasiado"}, 504)
+            elif slot["r"]["status"] != 200:
+                self.send_json({"error": str(slot["r"]["body"])[:200]}, 502)
+            else:
+                data = slot["r"]["body"].encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self.wfile.write(data)
+        except _q.Full:
+            self.send_json({"error": "Hay demasiadas peticiones"}, 429)
+        finally:
+            _nodo["esperando"].pop(ident, None)
+    return True
+
+
+def _nodo_post(self):
+    ruta = urllib.parse.urlsplit(self.path).path
+    if ruta not in (_pre() + "/node/poll", _pre() + "/node/result"):
+        return False
+    import hmac
+    n = int(self.headers.get("Content-Length", 0))
+    cuerpo = self.rfile.read(n) if 0 < n <= 6_000_000 else b""
+    if not hmac.compare_digest(self.headers.get("X-Node-Key", ""), nodo_key()):
+        self.send_json({"error": "no autorizado"}, 403)
+    elif ruta.endswith("/poll"):
+        _nodo["visto"] = time.time()
+        try:
+            self.send_json(_nodo["cola"].get(timeout=25))
+        except _q.Empty:
+            self.send_response(204)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        _nodo["visto"] = time.time()
+    else:
+        try:
+            r = json.loads(cuerpo)
+            slot = _nodo["esperando"].get(r["id"])
+            if slot:
+                slot["r"] = {"status": int(r["status"]), "body": str(r["body"])}
+                slot["ev"].set()
+            self.send_json({"ok": True})
+        except Exception:
+            self.send_json({"error": "resultado no valido"}, 400)
+    return True
+
+
+_get_original, _post_original = Handler.do_GET, getattr(Handler, "do_POST", None)
+
+
+def _do_get(self):
+    if not _nodo_get(self):
+        _get_original(self)
+
+
+def _do_post(self):
+    if _nodo_post(self):
+        return
+    if _post_original:
+        return _post_original(self)
+    self.send_error(404)
+
+
+Handler.do_GET, Handler.do_POST = _do_get, _do_post
+
+
 if __name__ == "__main__":
     print("yt-dlp:", YTDLP, "(OK)" if ytdlp_ok() else "(NO ENCONTRADO)")
     print("Carriles yt-dlp: %d de video + %d de búsqueda/canales" % (SLOTS_HEAVY, SLOTS_LIGHT))
