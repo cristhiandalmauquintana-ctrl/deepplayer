@@ -494,6 +494,121 @@ def _pre():
     return "/" + KEY if KEY else ""
 
 
+# ---------- Paginas de peliculas y series: las descarga y limpia el propio servidor (sin telefono) ----------
+import http.client, ipaddress, socket, ssl, zlib
+
+PAGINAS_LOCAL = int(os.environ.get("PAGINAS_LOCAL", "4"))   # paginas que se descargan a la vez
+_pag_sem = threading.BoundedSemaphore(PAGINAS_LOCAL)
+_BLOQ = tuple("""doubleclick.net googlesyndication.com googleadservices.com adservice.google.com 2mdn.net adnxs.com taboola.com outbrain.com popads.net propellerads.com adsterra.com exoclick.com juicyads.com trafficjunky.net popcash.net clickadu.com hilltopads.net mgid.com revcontent.com criteo.com criteo.net pubmatic.com rubiconproject.com openx.net amazon-adsystem.com adform.net adcash.com onclickads.net adskeeper.com yllix.com ad-maven.com admaven.com richpush.co pushwoosh.com bidvertiser.com zedo.com smartadserver.com casalemedia.com moatads.com scorecardresearch.com""".split())
+_UA_PAG = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+_RE_ETIQ = re.compile(r"""<(script|iframe|img|link)\b[^>]*?(?:src|href)\s*=\s*["']?(?:https?:)?//([^/"'\s>?#]+)[^>]*>(?:\s*</\1>)?""", re.I)
+_RE_CSP = re.compile(r"""<meta[^>]+http-equiv\s*=\s*["']?(?:content-security-policy|x-frame-options)[^>]*>""", re.I)
+_RE_HEAD = re.compile(r"<head[^>]*>", re.I)
+_LIM_PAG = 5 * 1024 * 1024
+
+
+def _host_bloqueado(host):
+    h = host.lower().split(":")[0]
+    return any(h == b or h.endswith("." + b) for b in _BLOQ)
+
+
+def _destino_publico(host, port):
+    """Resuelve el nombre y rechaza todo lo que no sea una IP publica (localhost, red local, 169.254.x, etc.)."""
+    infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    if not infos:
+        raise OSError("sin direccion")
+    for _f, _t, _p, _c, sa in infos:
+        ip = ipaddress.ip_address(sa[0].split("%")[0])
+        if not ip.is_global or ip.is_multicast:
+            raise OSError("Destino no permitido")
+    return infos[0][4]
+
+
+class _ConnSegura(http.client.HTTPConnection):
+    def connect(self):   # se conecta a la IP ya validada, no vuelve a resolver el nombre
+        sa = _destino_publico(self.host, self.port)
+        self.sock = socket.create_connection((sa[0], sa[1]), self.timeout)
+
+
+class _ConnSeguraTLS(http.client.HTTPSConnection):
+    def connect(self):
+        sa = _destino_publico(self.host, self.port)
+        raw = socket.create_connection((sa[0], sa[1]), self.timeout)
+        self.sock = ssl.create_default_context().wrap_socket(raw, server_hostname=self.host)
+
+
+def cargar_local(url):
+    """Descarga la pagina, le quita anuncios y bloqueos de incrustacion. Devuelve (codigo, html o mensaje)."""
+    t0, actual = time.time(), url
+    try:
+        for _ in range(6):   # redirecciones a mano: cada salto se valida
+            u = urllib.parse.urlsplit(actual)
+            if u.scheme not in ("http", "https") or not u.hostname or _host_bloqueado(u.hostname):
+                return 400, "Direccion no valida o bloqueada"
+            conn = (_ConnSeguraTLS if u.scheme == "https" else _ConnSegura)(u.hostname, u.port or (443 if u.scheme == "https" else 80), timeout=10)
+            try:
+                conn.request("GET", (u.path or "/") + ("?" + u.query if u.query else ""),
+                             headers={"User-Agent": _UA_PAG, "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
+                                      "Accept-Language": "es,en;q=0.8", "Accept-Encoding": "identity"})
+                r = conn.getresponse()
+                if r.status in (301, 302, 303, 307, 308) and r.getheader("Location"):
+                    actual = urllib.parse.urljoin(actual, r.getheader("Location"))
+                    continue
+                ct = r.getheader("Content-Type", "")
+                if "html" not in ct.lower():
+                    return 415, "Solo se sirven paginas HTML"
+                buf = bytearray()
+                while True:
+                    if time.time() - t0 > 25:
+                        return 424, "La pagina tardo demasiado"
+                    trozo = r.read(16384)
+                    if not trozo:
+                        break
+                    buf += trozo
+                    if len(buf) > _LIM_PAG:
+                        return 400, "Pagina demasiado grande"
+                datos = bytes(buf)
+                if (r.getheader("Content-Encoding") or "").lower() in ("gzip", "x-gzip"):
+                    datos = zlib.decompressobj(31).decompress(datos, _LIM_PAG)
+                m = re.search(r"charset=([\w-]+)", ct, re.I)
+                try:
+                    html = datos.decode(m.group(1) if m else "utf-8", errors="replace")
+                except LookupError:
+                    html = datos.decode("utf-8", errors="replace")
+                break
+            finally:
+                conn.close()
+        else:
+            return 400, "Demasiadas redirecciones"
+    except Exception as e:
+        return 424, "No se pudo cargar: " + (str(e) or e.__class__.__name__)[:150]
+    html = _RE_CSP.sub("", html)
+    html = _RE_ETIQ.sub(lambda m: "" if _host_bloqueado(m.group(2)) else m.group(0), html)
+    base = '<base href="' + actual.replace('"', "%22") + '">'
+    m = _RE_HEAD.search(html)
+    html = html[:m.end()] + base + html[m.end():] if m else base + html
+    return 200, html
+
+
+def _pagina_local(self, u):
+    if not _pag_sem.acquire(timeout=15):
+        return self.send_json({"error": "Hay demasiadas paginas cargandose, intenta otra vez"}, 429)
+    try:
+        cod, cuerpo = cargar_local(u)
+    finally:
+        _pag_sem.release()
+    print("pagina local:", cod, u[:80], len(cuerpo) if cod == 200 else cuerpo, flush=True)
+    if cod != 200:
+        return self.send_json({"error": str(cuerpo)[:200]}, cod)
+    data = cuerpo.encode("utf-8")
+    self.send_response(200)
+    self.send_header("Content-Type", "text/html; charset=utf-8")
+    self.send_header("Content-Length", str(len(data)))
+    self.send_header("Access-Control-Allow-Origin", "*")
+    self.end_headers()
+    self.wfile.write(data)
+
+
 def _nodo_get(self):
     p = urllib.parse.urlsplit(self.path)
     if p.path != _pre() + "/api/page":
@@ -502,7 +617,7 @@ def _nodo_get(self):
     if not re.match(r"^https?://", u) or len(u) > 2000:
         self.send_json({"error": "direccion no valida"}, 400)
     elif time.time() - _nodo["visto"] > 40:
-        self.send_json({"error": "El telefono no esta conectado"}, 503)
+        _pagina_local(self, u)   # sin telefono: la descarga el propio servidor
     else:
         ident, slot = _s.token_urlsafe(9), {"ev": threading.Event()}
         _nodo["esperando"][ident] = slot
