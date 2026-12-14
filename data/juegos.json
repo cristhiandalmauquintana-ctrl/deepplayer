@@ -1,6 +1,569 @@
 [
-  { "nombre": "QWOP", "categoria": "Arcade", "swf": "https://archive.org/download/flash_games/qwop.swf", "fuente": "Internet Archive: flash_games", "licencia": "Gratis para jugar; derechos de su autor" },
-  { "nombre": "Boxhead", "categoria": "Accion", "swf": "https://archive.org/download/flash_games/boxhead.swf", "fuente": "Internet Archive: flash_games", "licencia": "Gratis para jugar; derechos de su autor" },
-  { "nombre": "Riddle School", "categoria": "Aventura", "swf": "https://archive.org/download/flash_games/riddle_school.swf", "fuente": "Internet Archive: flash_games", "licencia": "Gratis para jugar; derechos de su autor" },
-  { "nombre": "Causality", "categoria": "Puzzle", "swf": "https://archive.org/download/flash_games/causality.swf", "fuente": "Internet Archive: flash_games", "licencia": "Gratis para jugar; derechos de su autor" }
+ {
+  "nombre": "625 Sandwich Stacker",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash_625-sandwich-stacker/625-sandwich-stacker.swf",
+  "fuente": "Internet Archive: flash_625-sandwich-stacker",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "A Koopa's Revenge 2",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/a-koopas-revenge-2/a%20koopa%27s%20revenge%202.swf",
+  "fuente": "Internet Archive: a-koopas-revenge-2",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Age of War",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash_age_of_war/age_of_war.swf",
+  "fuente": "Internet Archive: flash_age_of_war",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Alien Hominid",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash_alien_hominid/alien_hominid.swf",
+  "fuente": "Internet Archive: flash_alien_hominid",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "aplicaciones musicales en flash2008-2009",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/AplicacionesMusicalesEnFlash2008-2009/DONGODOFREDObasico.swf",
+  "fuente": "Internet Archive: AplicacionesMusicalesEnFlash2008-2009",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Badger",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash_badger/badger.swf",
+  "fuente": "Internet Archive: flash_badger",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Black Licorice (Flash)",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/licorice_swf/licorice.swf",
+  "fuente": "Internet Archive: licorice_swf",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Bloxorz",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/bloxors/bloxors.swf",
+  "fuente": "Internet Archive: bloxors",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Boxhead",
+  "categoria": "Accion",
+  "swf": "https://archive.org/download/flash_games/boxhead.swf",
+  "fuente": "Internet Archive: flash_games",
+  "licencia": "Gratis para jugar; derechos de su autor"
+ },
+ {
+  "nombre": "Bubble Shooter",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/bubble-shooter_swf/bubble-shooter.swf",
+  "fuente": "Internet Archive: bubble-shooter_swf",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Cannibals & Missioneries",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/cannibals-missioneries/Cannibals_%26_Missioneries.swf",
+  "fuente": "Internet Archive: cannibals-missioneries",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Causality",
+  "categoria": "Puzzle",
+  "swf": "https://archive.org/download/flash_games/causality.swf",
+  "fuente": "Internet Archive: flash_games",
+  "licencia": "Gratis para jugar; derechos de su autor"
+ },
+ {
+  "nombre": "Don't Shoot the Puppy",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/noshootpuppy_flash/dont-shoot-the-puppy.swf",
+  "fuente": "Internet Archive: noshootpuppy_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Donald & the Beanstalk",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/beanstalk_swf/beanstalk.swf",
+  "fuente": "Internet Archive: beanstalk_swf",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Drag Racer V3 - Flash Game",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/dragracerv3_202012/20.swf",
+  "fuente": "Internet Archive: dragracerv3_202012",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Escaping the Prison",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/etp_20200826/533001_PrisonNG.swf",
+  "fuente": "Internet Archive: etp_20200826",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Family Crisis",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/family-crisis/Family_Crisis.swf",
+  "fuente": "Internet Archive: family-crisis",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Female Furry Dollmaker",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash_femalefurrydollmaker/femalefurrydollmaker.swf",
+  "fuente": "Internet Archive: flash_femalefurrydollmaker",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Fiash!",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash_fishy/flash_fishy.swf",
+  "fuente": "Internet Archive: flash_fishy",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Fire Escape",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/htf_fireescape/htf_fireescape.swf",
+  "fuente": "Internet Archive: htf_fireescape",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Firey's Candy Bar Adventure",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/candy-bar-adventure-1/CandyBarAdventure%20%281%29.swf",
+  "fuente": "Internet Archive: candy-bar-adventure-1",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Get to the Top Althrough There is No Top BFDI",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/bfdi_swf/ag-bfdi.swf",
+  "fuente": "Internet Archive: bfdi_swf",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Goofy's Silly Slide",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/sillyslide_swf/sillyslide.swf",
+  "fuente": "Internet Archive: sillyslide_swf",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Happy Tree Friends - Cub's Christmas Smoochie",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/htf-cubs-christmas-smoochie_flash/htf-cubs-christmas-smoochie_flash.swf",
+  "fuente": "Internet Archive: htf-cubs-christmas-smoochie_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Happy Tree Friends - Cuddles' Pet Smoochie",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/htf-cuddles-pet-smoochie_flash/htf-cuddles-pet-smoochie_flash.swf",
+  "fuente": "Internet Archive: htf-cuddles-pet-smoochie_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Happy Tree Friends - Flaky's Baseball Smoochie",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/htf-flakys-baseball-smoochie_flash/htf-flakys-baseball-smoochie_flash.swf",
+  "fuente": "Internet Archive: htf-flakys-baseball-smoochie_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Happy Tree Friends - Giggles' Valentine Smoochie",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/htf-giggles-valentine-smoochie_flash/htf-giggles-valentine-smoochie_flash.swf",
+  "fuente": "Internet Archive: htf-giggles-valentine-smoochie_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Happy Tree Friends - Nutty's Party Smoochie",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/htf-nuttys-party-smoochie_flash/htf-nuttys-party-smoochie_flash.swf",
+  "fuente": "Internet Archive: htf-nuttys-party-smoochie_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Happy Tree Friends - Petunia's Summer Smoochie",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/htf-petunias-summer-smoochie_flash/htf-petunias-summer-smoochie_flash.swf",
+  "fuente": "Internet Archive: htf-petunias-summer-smoochie_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Happy Tree Friends - Pop's BBQ Smoochie",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/htf-pops-bbq-smoochie_flash/htf-pops-bbq-smoochie_flash.swf",
+  "fuente": "Internet Archive: htf-pops-bbq-smoochie_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Happy Tree Friends - Sniffles' Science Smoochie",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/htf-sniffles-science-smoochie_flash/htf-sniffles-science-smoochie_flash.swf",
+  "fuente": "Internet Archive: htf-sniffles-science-smoochie_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Happy Tree Friends - Toothy's Easter Smoochie",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/htf-toothy-s-easter-smoochie_flash/htf-toothys-easter-smoochie_flash.swf",
+  "fuente": "Internet Archive: htf-toothy-s-easter-smoochie_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Helicopter Game",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/helicoptergame_flash/helicoptergame.swf",
+  "fuente": "Internet Archive: helicoptergame_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "homerun",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/homerun_20201126/homerun.swf",
+  "fuente": "Internet Archive: homerun_20201126",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Hoops & Yoyo: I Love You",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/iloveyou_swf/iloveyou.swf",
+  "fuente": "Internet Archive: iloveyou_swf",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Hungry Pumkin",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/622078-hungry-pumkin_202302/622078_hungry-pumkin.swf",
+  "fuente": "Internet Archive: 622078-hungry-pumkin_202302",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "impossible quiz deluxe newgrounds",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/impossible-quiz-deluxe-newgrounds/365143_Impossible_Quiz_Deluxe_NG..swf",
+  "fuente": "Internet Archive: impossible-quiz-deluxe-newgrounds",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Loituma Girl",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash_loituma/loituma.swf",
+  "fuente": "Internet Archive: flash_loituma",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Madness: Project Nexus Classic",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/madness-project-nexus-classic/Madness%20Project%20Nexus%20Classic.swf",
+  "fuente": "Internet Archive: madness-project-nexus-classic",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Male Furry Dollmaker",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash_malefurrydollmaker/malefurrydollmaker.swf",
+  "fuente": "Internet Archive: flash_malefurrydollmaker",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Mario Combat",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash_Mario_Combat/Mario_Combat.swf",
+  "fuente": "Internet Archive: flash_Mario_Combat",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Meet the ZooPals",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/meetthezoopals/carousel.swf",
+  "fuente": "Internet Archive: meetthezoopals",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Minecraft Tower Defence 2",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/minecraft-tower-defence-2/minecraft-tower-defence-2.swf",
+  "fuente": "Internet Archive: minecraft-tower-defence-2",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Mud and Blood 2",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/mudandblood2_flash/mudandblood2.swf",
+  "fuente": "Internet Archive: mudandblood2_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Mutilate-a-Doll 2",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/mutilate-a-doll-2_202011/164481_mutilate-a-doll-2_v4.swf",
+  "fuente": "Internet Archive: mutilate-a-doll-2_202011",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "My New Room",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/my-new-room/my_new_room_girlsgogames_com_v1_01.swf",
+  "fuente": "Internet Archive: my-new-room",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Nick Jr. Face - Alphabet Game",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/nick_jr__face___alphabet_game__usa__by_oldadobeflashgames01_de1bf82/nick_jr__face___alphabet_game__usa__by_oldadobeflashgames01_de1bf82.swf",
+  "fuente": "Internet Archive: nick_jr__face___alphabet_game__usa__by_oldadobeflashgames01_de1bf82",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Nick Jr. Face - Numbers Game",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/nick_jr__face___numbers_game__usa__by_oldadobeflashgames01_de1bf15/nick_jr__face___numbers_game__usa__by_oldadobeflashgames01_de1bf15.swf",
+  "fuente": "Internet Archive: nick_jr__face___numbers_game__usa__by_oldadobeflashgames01_de1bf15",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Pac-Man (Flash)",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/pacman_swf/pacman.swf",
+  "fuente": "Internet Archive: pacman_swf",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Pac-Xon (Flash)",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/pacxon_swf/pacxon.swf",
+  "fuente": "Internet Archive: pacxon_swf",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Pacman",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/pacman_flash_202011/pacman.swf",
+  "fuente": "Internet Archive: pacman_flash_202011",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Papa's Pizzeria",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash_papaspizzeria/papaspizzeria_v2.swf",
+  "fuente": "Internet Archive: flash_papaspizzeria",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Pico's School",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash_picosschool/flash_picosschool.swf",
+  "fuente": "Internet Archive: flash_picosschool",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Pilsner Urquell Beer game",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/game-12537905211/game-1253790521%281%29.swf",
+  "fuente": "Internet Archive: game-12537905211",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "placophone",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/placophone/placophone.swf",
+  "fuente": "Internet Archive: placophone",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Pokémon Trainer Creator",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/trainercreator/trainercreator.swf",
+  "fuente": "Internet Archive: trainercreator",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Portal: The Flash Version",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/portal_flash_version/Portal_wcs2.swf",
+  "fuente": "Internet Archive: portal_flash_version",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "QWOP",
+  "categoria": "Arcade",
+  "swf": "https://archive.org/download/flash_games/qwop.swf",
+  "fuente": "Internet Archive: flash_games",
+  "licencia": "Gratis para jugar; derechos de su autor"
+ },
+ {
+  "nombre": "Reimu's Donation Box | 霊夢の賽銭箱",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/saisen/saisen.swf",
+  "fuente": "Internet Archive: saisen",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Riddle School",
+  "categoria": "Aventura",
+  "swf": "https://archive.org/download/flash_games/riddle_school.swf",
+  "fuente": "Internet Archive: flash_games",
+  "licencia": "Gratis para jugar; derechos de su autor"
+ },
+ {
+  "nombre": "Robot Unicorn Attack",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/robotunicornattack_flash/robotunicornattack_flash.swf",
+  "fuente": "Internet Archive: robotunicornattack_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Social Interaction Trainer",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/social-interaction-trainer-flash/sit.swf",
+  "fuente": "Internet Archive: social-interaction-trainer-flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Speak & Spell Online",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/speaknspell/speaknspell.swf",
+  "fuente": "Internet Archive: speaknspell",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Stick Cricket",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/stickcricket_flash/stick-cricket.swf",
+  "fuente": "Internet Archive: stickcricket_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Stick RPG Complete",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/stick-rpg-complete/Stick-RPG-Complete.swf",
+  "fuente": "Internet Archive: stick-rpg-complete",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Super Mario Flash 2",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/super-mario-flash-2/super-mario-flash-2.swf",
+  "fuente": "Internet Archive: super-mario-flash-2",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Super Mario Sunshine 64",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/super-mario-sunshine-64/super-mario-sunshine-64.swf",
+  "fuente": "Internet Archive: super-mario-sunshine-64",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Super Smash Flash",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/supersmashflash_swf/SuperSmash.swf",
+  "fuente": "Internet Archive: supersmashflash_swf",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Swords And Sandals 2 (v 2.1.0)",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/swords-and-sandals-2/Swords%20and%20Sandals%202%20%28v%202.1.0%29.swf",
+  "fuente": "Internet Archive: swords-and-sandals-2",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Talking Tom Cat 2 (Flash Version)",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/talking-tom-cat-2-flash/talking_tom_cat_2_in_flash___by_adreamyhead0_d4x9xp2.swf",
+  "fuente": "Internet Archive: talking-tom-cat-2-flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "TANKS",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/tanks_flashgame/tanks.swf",
+  "fuente": "Internet Archive: tanks_flashgame",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "The Big Adventure of Owata's Life | 人生オワタの大冒険",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/owata/owata.swf",
+  "fuente": "Internet Archive: owata",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "The Boohbah Zone",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/boobah_zone_flash/boobah.swf",
+  "fuente": "Internet Archive: boobah_zone_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "The Impossible Quiz 2",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/tiq2_swf/theimpossiblequiz2.swf",
+  "fuente": "Internet Archive: tiq2_swf",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "The Joestersizer 10-speed Frog Blender 2000",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/joe-cartoon-frog-blender/joe-cartoon-frog-blender.swf",
+  "fuente": "Internet Archive: joe-cartoon-frog-blender",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "The Urinal Game",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/urinalgame/urinalgame.swf",
+  "fuente": "Internet Archive: urinalgame",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "the-last-stand-union-city",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/the-last-stand-union-city/the-last-stand-union-city.swf",
+  "fuente": "Internet Archive: the-last-stand-union-city",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "unfair_mario",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/unfair_mario/unfair_mario.swf",
+  "fuente": "Internet Archive: unfair_mario",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Winnie the Pooh's Home Run Derby (English)",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/homerunderby_en/homerunderby_en.swf",
+  "fuente": "Internet Archive: homerunderby_en",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "You Are An Idiot! Virus",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/youare_202403/youare.swf",
+  "fuente": "Internet Archive: youare_202403",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "チーズクエスト",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/cheese-quest/cheese.swf",
+  "fuente": "Internet Archive: cheese-quest",
+  "licencia": "Subido por terceros al Archive; derechos de su autor"
+ }
 ]
