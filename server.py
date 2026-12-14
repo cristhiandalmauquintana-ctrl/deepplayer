@@ -505,6 +505,7 @@ _RE_ETIQ = re.compile(r"""<(script|iframe|img|link)\b[^>]*?(?:src|href)\s*=\s*["
 _RE_CSP = re.compile(r"""<meta[^>]+http-equiv\s*=\s*["']?(?:content-security-policy|x-frame-options)[^>]*>""", re.I)
 _RE_HEAD = re.compile(r"<head[^>]*>", re.I)
 _LIM_PAG = 5 * 1024 * 1024
+_SCRIPT_NAV = "<script>" + "(function () {\n  function ir(u) { try { parent.postMessage({ deepplayerVisor: u }, '*'); } catch (e) {} }\n  document.addEventListener('click', function (e) {\n    if (e.button) return;\n    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;\n    if (!a) return;\n    var raw = a.getAttribute('href') || '';\n    if (!raw || raw.charAt(0) === '#' || /^(javascript|mailto|tel|data|blob):/i.test(raw)) return;\n    if (!/^https?:/i.test(a.href)) return;\n    e.preventDefault(); e.stopImmediatePropagation(); ir(a.href);\n  }, true);\n  document.addEventListener('submit', function (e) {\n    var f = e.target;\n    if (!f || f.tagName !== 'FORM') return;\n    e.preventDefault(); e.stopImmediatePropagation();\n    var u = new URL(f.getAttribute('action') || '', document.baseURI);\n    if ((f.method || 'get').toLowerCase() === 'get') {\n      new FormData(f).forEach(function (v, k) { if (typeof v === 'string') u.searchParams.set(k, v); });\n    }\n    ir(u.href);\n  }, true);\n})();" + "</script>"   # enlaces y busquedas de la pagina piden la nueva al servidor
 
 
 def _host_bloqueado(host):
@@ -584,7 +585,7 @@ def cargar_local(url):
         return 424, "No se pudo cargar: " + (str(e) or e.__class__.__name__)[:150]
     html = _RE_CSP.sub("", html)
     html = _RE_ETIQ.sub(lambda m: "" if _host_bloqueado(m.group(2)) else m.group(0), html)
-    base = '<base href="' + actual.replace('"', "%22") + '">'
+    base = '<base href="' + actual.replace('"', "%22") + '">' + _SCRIPT_NAV
     m = _RE_HEAD.search(html)
     html = html[:m.end()] + base + html[m.end():] if m else base + html
     return 200, html

@@ -30,19 +30,19 @@
   const chips = $('mv-chips'), lista = $('mv-lista');
 
   let abrirId = 0;
-  async function abrir(s) {
-    if (s.abrir === 'externa') { window.open(s.url, '_blank', 'noopener'); return; }
-    const id = ++abrirId, f = $('mv-if');
-    $('mv-vt').textContent = s.nombre;
-    $('mv-vx').href = s.url;
+  const visorIf = () => $('mv-if');
+  async function cargarEnVisor(url, nombre) {
+    const id = ++abrirId, f = visorIf();
+    if (nombre) $('mv-vt').textContent = nombre;
+    $('mv-vx').href = url;
     $('mv-visor').hidden = false;
     f.removeAttribute('srcdoc'); f.src = 'about:blank';
     try {
-      // La pagina la carga el telefono (DeepNode) y se muestra aqui ya limpia; sin allow-same-origin para que su codigo no toque DeepPlayer.
-      const base = await Api.basePelis();
+      // La pagina la descarga y limpia el servidor; sin allow-same-origin para que su codigo no toque DeepPlayer.
+      const base = await (Api.basePelis ? Api.basePelis() : Api.base());
       if (!base) throw new Error('sin servidor');
-      const r = await fetch(base + '/api/page?u=' + encodeURIComponent(s.url), { signal: AbortSignal.timeout(40000) });
-      if (!r.ok) throw new Error('telefono ' + r.status);
+      const r = await fetch(base + '/api/page?u=' + encodeURIComponent(url), { signal: AbortSignal.timeout(40000) });
+      if (!r.ok) throw new Error('servidor ' + r.status);
       const html = await r.text();
       if (id !== abrirId) return;
       f.setAttribute('sandbox', 'allow-scripts allow-forms allow-presentation');
@@ -50,10 +50,21 @@
     } catch {
       if (id !== abrirId) return;
       f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation');
-      f.src = s.url;   // sin telefono: como antes, directo
+      f.src = url;   // sin servidor: directo, como antes
     }
   }
-  $('mv-vc').onclick = () => { abrirId++; $('mv-visor').hidden = true; const f = $('mv-if'); f.removeAttribute('srcdoc'); f.src = 'about:blank'; };
+  function abrir(s) {
+    if (s.abrir === 'externa') { window.open(s.url, '_blank', 'noopener'); return; }
+    cargarEnVisor(s.url, s.nombre);
+  }
+  // Enlaces y busquedas dentro de la pagina cargada: piden la pagina nueva por el servidor en vez de navegar solos.
+  window.addEventListener('message', ev => {
+    const f = visorIf();
+    if (!f || ev.source !== f.contentWindow || !ev.data || typeof ev.data.deepplayerVisor !== 'string') return;
+    let u; try { u = new URL(ev.data.deepplayerVisor); } catch { return; }
+    if (u.protocol === 'http:' || u.protocol === 'https:') cargarEnVisor(u.href, u.hostname.replace(/^www\./, ''));
+  });
+  $('mv-vc').onclick = () => { abrirId++; $('mv-visor').hidden = true; const f = visorIf(); f.removeAttribute('srcdoc'); f.src = 'about:blank'; };
 
   function pintar() {
     chips.replaceChildren();
