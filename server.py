@@ -325,9 +325,12 @@ SWF_CACHE_MAX = int(os.environ.get("SWF_CACHE_MB", "500")) * 1024 * 1024   # top
 _swf_sem = threading.BoundedSemaphore(3)                          # descargas a la vez
 
 
+_SWF_HOSTS = ("archive.org", "github.com", "raw.githubusercontent.com", "media.githubusercontent.com", "objects.githubusercontent.com")
+
+
 def _swf_host_ok(host):
     host = (host or "").lower().rstrip(".")
-    return host == "archive.org" or host.endswith(".archive.org")
+    return any(host == h or host.endswith("." + h) for h in _SWF_HOSTS)
 
 
 class _SwfRedirect(urllib.request.HTTPRedirectHandler):
@@ -354,7 +357,7 @@ def swf_get(url):
     """Ruta del .swf en cache; lo descarga del Internet Archive si todavia no esta. ValueError = pedido no valido."""
     p = urllib.parse.urlparse(url)
     if p.scheme != "https" or not _swf_host_ok(p.hostname) or not p.path.lower().endswith(".swf"):
-        raise ValueError("solo se permiten .swf de archive.org")
+        raise ValueError("solo se permiten .swf de archive.org o github.com")
     SWF_DIR.mkdir(parents=True, exist_ok=True)
     f = SWF_DIR / (hashlib.sha1(url.encode()).hexdigest() + ".swf")
     if f.exists():
@@ -389,12 +392,65 @@ def swf_get(url):
     return f
 
 
+# ---------- Todo pasa por este servidor: miniaturas y Ruffle tambien se bajan aqui una vez y se guardan ----------
+ASSET_DIR = Path(os.environ.get("ASSET_DIR") or (Path.home() / ".cache" / "deepplayer-assets"))
+RUFFLE_VER = "0.8.0"
+_RUFFLE_RE = re.compile(r"^[\w.\-]{1,120}\.(js|wasm)$")
+_IMG_RE = re.compile(r"^https://archive\.org/services/img/[\w.\-]{1,120}$")
+_IMG_MAGIC = ((b"\xff\xd8", "image/jpeg"), (b"\x89PNG", "image/png"), (b"GIF8", "image/gif"), (b"RIFF", "image/webp"))
+_asset_sem = threading.BoundedSemaphore(3)
+
+
+def _archive_host(host):
+    host = (host or "").lower().rstrip(".")
+    return host == "archive.org" or host.endswith(".archive.org")
+
+
+def _bajar_asset(url, dest, limite, pred, primero=None):
+    """Descarga url a dest de forma atomica. pred valida el host (tambien en cada redireccion); primero valida los primeros bytes."""
+    if dest.exists():
+        try:
+            dest.touch()
+        except OSError:
+            pass
+        return dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(dest.name + ".part%d" % threading.get_ident())
+
+    class _R(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            p = urllib.parse.urlparse(newurl)
+            if p.scheme != "https" or not pred(p.hostname):
+                raise urllib.error.URLError("redireccion a un host no permitido")
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+    try:
+        with urllib.request.build_opener(_R).open(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=30) as r, open(tmp, "wb") as out:
+            n = 0
+            while True:
+                c = r.read(256 * 1024)
+                if not c:
+                    break
+                if n == 0 and primero and not primero(c):
+                    raise ValueError("contenido no valido")
+                n += len(c)
+                if n > limite:
+                    raise ValueError("archivo demasiado grande")
+                out.write(c)
+        os.replace(tmp, dest)
+    finally:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+    return dest
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(ROOT), **kw)
 
     def end_headers(self):
-        self.send_header("Cache-Control", "no-store")   # así no hace falta forzar la recarga
+        self.send_header("Cache-Control", getattr(self, "_cc", "no-store"))   # así no hace falta forzar la recarga
         super().end_headers()
 
     def log_message(self, fmt, *args):
@@ -500,6 +556,10 @@ class Handler(SimpleHTTPRequestHandler):
             return self.proxy(qs)
         if path == "swf":
             return self.swf(qs)
+        if path == "img":
+            return self.img(qs)
+        if path.startswith("ruffle/"):
+            return self.ruffle(path[7:])
         self.send_json({"error": "no existe"}, 404)
 
     def swf(self, qs):
@@ -514,6 +574,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"error": "no se pudo bajar el juego: %s" % e}, 424)
         finally:
             _swf_sem.release()
+        self._cc = "public, max-age=86400"
         self.send_response(200)
         self.send_header("Content-Type", "application/x-shockwave-flash")
         self.send_header("Content-Length", str(f.stat().st_size))
@@ -521,6 +582,48 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         with open(f, "rb") as fh:
             shutil.copyfileobj(fh, self.wfile)
+
+    def _servir(self, f, tipo):
+        self._cc = "public, max-age=86400"
+        self.send_response(200)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(f.stat().st_size))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        with open(f, "rb") as fh:
+            shutil.copyfileobj(fh, self.wfile)
+
+    def _asset(self, url, dest, limite, pred, primero, tipo):
+        if not _asset_sem.acquire(timeout=20):
+            return self.send_json({"error": "servidor ocupado, intenta de nuevo"}, 429)
+        try:
+            f = _bajar_asset(url, dest, limite, pred, primero)
+        except ValueError as e:
+            return self.send_json({"error": str(e)}, 403)
+        except (urllib.error.URLError, OSError) as e:
+            return self.send_json({"error": "no se pudo bajar: %s" % e}, 424)
+        finally:
+            _asset_sem.release()
+        self._servir(f, tipo(f) if callable(tipo) else tipo)
+
+    def img(self, qs):
+        url = qs.get("u", [""])[0]
+        if not _IMG_RE.match(url):
+            return self.send_json({"error": "imagen no permitida"}, 403)
+
+        def tipo(f):
+            with open(f, "rb") as fh:
+                h = fh.read(4)
+            return next((t for m, t in _IMG_MAGIC if h.startswith(m)), "application/octet-stream")
+        self._asset(url, ASSET_DIR / "img" / (hashlib.sha1(url.encode()).hexdigest() + ".bin"), 2 * 1024 * 1024, _archive_host,
+                    lambda c: any(c.startswith(m) for m, _ in _IMG_MAGIC), tipo)
+
+    def ruffle(self, nombre):
+        if not _RUFFLE_RE.match(nombre):
+            return self.send_json({"error": "archivo no permitido"}, 403)
+        url = "https://unpkg.com/@ruffle-rs/ruffle@%s/%s" % (RUFFLE_VER, nombre)
+        self._asset(url, ASSET_DIR / ("ruffle-" + RUFFLE_VER) / nombre, 60 * 1024 * 1024, lambda h: (h or "").lower() == "unpkg.com", None,
+                    "application/wasm" if nombre.endswith(".wasm") else "text/javascript; charset=utf-8")
 
     def proxy(self, qs):
         bump("proxy_open")
