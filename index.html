@@ -15,7 +15,6 @@
   <p id="hos-estado"></p>
   <div id="hos-elegir" class="hos-opts" hidden>
     <button id="hos-yt" class="hos-opt" type="button">YouTube</button>
-    <button id="hos-mv" class="hos-opt" type="button">Películas y series</button>
   </div>
   <div id="hos-acc" class="hos-acc" hidden>
     <button id="hos-retry" class="hos-opt" type="button">Reintentar</button>
@@ -54,7 +53,6 @@
     <button data-view="music"><svg class="ic"><use href="#i-music"/></svg><span>Música</span></button>
     <button data-view="library"><svg class="ic"><use href="#i-library"/></svg><span>Biblioteca</span></button>
     <button data-view="favs"><svg class="ic"><use href="#i-favs"/></svg><span>Favoritos</span></button>
-    <button data-view="movies"><svg class="ic"><use href="#i-film"/></svg><span>Películas y series</span></button>
     <button data-view="profile"><svg class="ic"><use href="#i-profile"/></svg><span>Perfil</span></button>
   </nav>
   <button id="open-full" class="btn side-bottom" title="Abre DeepPlayer a pantalla completa en una pestaña aparte"><svg class="ic"><use href="#i-ext"/></svg><span>Página completa</span></button>
@@ -160,11 +158,6 @@
   </section>
 
   <!-- PERFIL -->
-  <section id="view-movies" class="view">
-    <div id="mv-tools"><input id="mv-q" type="search" placeholder="Buscar un sitio" aria-label="Buscar un sitio"></div>
-    <div id="mv-chips" class="mv-tools2" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px"></div>
-    <div id="mv-lista"></div>
-  </section>
 
   <section id="view-profile" class="view">
     <div class="panel">
@@ -249,11 +242,6 @@
 <script src="js/music.js"></script>
 <script src="js/library.js"></script>
 <script src="js/app.js"></script>
-<div id="mv-visor" hidden>
-  <div class="bar"><strong id="mv-vt"></strong><span class="muted">Si ves la página en blanco, ese sitio no permite abrirse aquí.</span>
-    <a id="mv-vx" class="btn" href="#" target="_blank" rel="noopener">Abrir en pestaña nueva</a><button id="mv-vc" class="btn" type="button">Cerrar</button></div>
-  <iframe id="mv-if" title="Sitio" allow="fullscreen; autoplay" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-presentation"></iframe>
-</div>
 <script src="js/holyopsec.js"></script>
 </body>
 </html>

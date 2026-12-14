@@ -20,7 +20,7 @@ const Api = (() => {
 
   // ---------- Servidor propio (server.py + yt-dlp) ----------
   const isRender = location.hostname.endsWith('.onrender.com');
-  let remoteBase = '', remotePelis = '', remoteAt = 0;
+  let remoteBase = '', remoteAt = 0;
   // En Render la dirección del servidor se lee de server.json (rama "url"), que el servidor mantiene al día solo.
   const loadRemote = () => {
     remoteAt = Date.now();
@@ -29,11 +29,12 @@ const Api = (() => {
       .then(j => {
         const ok = u => /^https:\/\/[a-z0-9.-]+\/\w+$/i.test(u || '');
         if (ok(j && j.url)) remoteBase = j.url;
-        remotePelis = ok(j && j.pelis) ? j.pelis : '';   // segundo tunel solo para peliculas y series
       })
       .catch(() => {});
   };
-  const remoteReady = isRender ? loadRemote() : Promise.resolve();
+  // Si la web la sirve tu propio server (…/CLAVE/), la API está en esa misma dirección.
+  const propia = /^\/\w+\//.test(location.pathname) ? location.origin + '/' + location.pathname.split('/')[1] : '';
+  const remoteReady = isRender ? loadRemote() : propia ? loadRemote().then(() => { remoteBase = propia; }) : Promise.resolve();
   const localBase = () => remoteBase || trim(Store.get('local', ''));
   let aliveAt = 0, aliveVal = false, alivePromise = null;
   // Varias partes de la página preguntan a la vez: comparten la misma comprobación en curso.
@@ -227,7 +228,6 @@ const Api = (() => {
     idFromUrl, parseVideoLink, setInstance,
     hasLocal: localAlive,
     base: async () => ((await localAlive()) ? localBase() : null),
-    basePelis: async () => ((await localAlive()) ? (remotePelis || localBase()) : null),
     setLocal: url => { Store.set('local', url ? trim(url) : ''); aliveAt = 0; alivePromise = null; },
     getLocal: () => Store.get('local', ''),
     current: () => current() || Store.get('instance_ok', '') || PIPED[0],
