@@ -42,15 +42,17 @@
       const base = await (Api.basePelis ? Api.basePelis() : Api.base());
       if (!base) throw new Error('sin servidor');
       const r = await fetch(base + '/api/page?u=' + encodeURIComponent(url), { signal: AbortSignal.timeout(40000) });
-      if (!r.ok) throw new Error('servidor ' + r.status);
+      if (!r.ok) { let m = ''; try { m = (await r.json()).error; } catch {} throw new Error(m || ('servidor ' + r.status)); }
       const html = await r.text();
       if (id !== abrirId) return;
       f.setAttribute('sandbox', 'allow-scripts allow-forms allow-presentation');
       f.srcdoc = html;
-    } catch {
+    } catch (e) {
       if (id !== abrirId) return;
-      f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation');
-      f.src = url;   // sin servidor: directo, como antes
+      // Nunca se abre el sitio por fuera: si el servidor no puede, se avisa dentro del visor.
+      const t = String(e && e.message || 'sin servidor').replace(/[<>&"]/g, '');
+      f.setAttribute('sandbox', '');
+      f.srcdoc = '<body style="margin:0;height:100vh;display:grid;place-items:center;background:#0f1115;color:#eef1f6;font:16px system-ui;text-align:center"><p>No se pudo cargar esta página.<br><small style="color:#8b93a5">' + t + '</small></p></body>';
     }
   }
   function abrir(s) {

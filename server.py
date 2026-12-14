@@ -475,26 +475,36 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
 
 
-# ---------- DeepNode: un telefono carga las paginas ----------
-import queue as _q, secrets as _s
-_NODOKEY = Path.home() / "deepnode-key"
-_PAIRFILE = Path(__file__).resolve().parent / ".deepnode-pair"   # codigo de emparejamiento: lo crea "python3 server.py codigo"
-_pairfail = {"n": 0, "hasta": 0.0}
-_nodo = {"visto": 0.0, "cola": _q.Queue(maxsize=20), "esperando": {}}
+# ---------- Paginas de peliculas y series: las descarga y limpia el propio servidor ----------
+MODO_PELIS = os.environ.get("MODE") == "pelis"   # segundo servidor/tunel: solo sirve /api/page
+_SITIOS = ROOT / "data" / "sitios.json"
+_permitidos = {"mtime": 0.0, "hosts": set()}
 
 
-def nodo_key():
-    if not _NODOKEY.exists():
-        _NODOKEY.write_text(_s.token_urlsafe(24))
-        _NODOKEY.chmod(0o600)
-    return _NODOKEY.read_text().strip()
+def _sitio_permitido(host):
+    """Solo se cargan los dominios de data/sitios.json (menos los de apertura externa). Opcional por sitio: \"dominios\": [...]"""
+    try:
+        m = _SITIOS.stat().st_mtime
+        if m != _permitidos["mtime"]:
+            hs = set()
+            for sitio in json.loads(_SITIOS.read_text(encoding="utf-8")).get("sitios", []):
+                if sitio.get("abrir") == "externa":
+                    continue
+                h = urllib.parse.urlsplit(sitio.get("url", "")).hostname
+                if h:
+                    hs.add(h.lower().removeprefix("www."))
+                hs.update(str(d).lower().removeprefix("www.") for d in sitio.get("dominios", []))
+            _permitidos.update(mtime=m, hosts=hs)
+    except Exception:
+        return False
+    h = host.lower().removeprefix("www.")
+    return any(h == d or h.endswith("." + d) for d in _permitidos["hosts"])
 
 
 def _pre():
     return "/" + KEY if KEY else ""
 
 
-# ---------- Paginas de peliculas y series: las descarga y limpia el propio servidor (sin telefono) ----------
 import http.client, ipaddress, socket, ssl, zlib
 
 PAGINAS_LOCAL = int(os.environ.get("PAGINAS_LOCAL", "4"))   # paginas que se descargan a la vez
@@ -546,6 +556,8 @@ def cargar_local(url):
             u = urllib.parse.urlsplit(actual)
             if u.scheme not in ("http", "https") or not u.hostname or _host_bloqueado(u.hostname):
                 return 400, "Direccion no valida o bloqueada"
+            if not _sitio_permitido(u.hostname):
+                return 403, "Este sitio no esta en la lista de DeepPlayer"
             conn = (_ConnSeguraTLS if u.scheme == "https" else _ConnSegura)(u.hostname, u.port or (443 if u.scheme == "https" else 80), timeout=10)
             try:
                 conn.request("GET", (u.path or "/") + ("?" + u.query if u.query else ""),
@@ -610,136 +622,28 @@ def _pagina_local(self, u):
     self.wfile.write(data)
 
 
-def _nodo_get(self):
-    p = urllib.parse.urlsplit(self.path)
-    if p.path != _pre() + "/api/page":
-        return False
-    u = urllib.parse.parse_qs(p.query).get("u", [""])[0]
-    if not re.match(r"^https?://", u) or len(u) > 2000:
-        self.send_json({"error": "direccion no valida"}, 400)
-    elif time.time() - _nodo["visto"] > 40:
-        _pagina_local(self, u)   # sin telefono: la descarga el propio servidor
-    else:
-        ident, slot = _s.token_urlsafe(9), {"ev": threading.Event()}
-        _nodo["esperando"][ident] = slot
-        try:
-            _nodo["cola"].put_nowait({"id": ident, "url": u})
-            if not slot["ev"].wait(35):
-                print("nodo: sin respuesta del telefono en 35 s:", u[:90], flush=True)
-                self.send_json({"error": "El telefono tardo demasiado"}, 504)
-            elif slot["r"]["status"] != 200:
-                self.send_json({"error": str(slot["r"]["body"])[:200]}, 502)
-            else:
-                data = slot["r"]["body"].encode("utf-8")
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(data)))
-                self.send_header("Access-Control-Allow-Origin", "*")
-                self.end_headers()
-                self.wfile.write(data)
-        except _q.Full:
-            self.send_json({"error": "Hay demasiadas peticiones"}, 429)
-        finally:
-            _nodo["esperando"].pop(ident, None)
-    return True
-
-
-def _nodo_pair(self, cuerpo):
-    """El telefono cambia el codigo de la PC (de un solo uso, 10 min) por la clave del nodo."""
-    import hmac
-    ahora = time.time()
-    if ahora < _pairfail["hasta"]:
-        return self.send_json({"error": "demasiados intentos, espera unos minutos"}, 429)
-    try:
-        dado = str(json.loads(cuerpo).get("code", "")).upper().replace("-", "").replace(" ", "")
-        guardado, vence = _PAIRFILE.read_text().split()
-        ok = bool(dado) and float(vence) > ahora and hmac.compare_digest(dado.encode(), guardado.encode())
-    except Exception:
-        ok = False
-    if ok:
-        try:
-            _PAIRFILE.unlink()
-        except OSError:
-            pass
-        _pairfail.update(n=0, hasta=0.0)
-        return self.send_json({"nk": nodo_key()})
-    _pairfail["n"] += 1
-    if _pairfail["n"] >= 5:
-        _pairfail.update(n=0, hasta=ahora + 600)
-    self.send_json({"error": "codigo incorrecto o vencido"}, 403)
-
-
-def _nodo_post(self):
-    ruta = urllib.parse.urlsplit(self.path).path
-    if ruta not in (_pre() + "/node/poll", _pre() + "/node/result", _pre() + "/node/pair"):
-        return False
-    import hmac
-    n = int(self.headers.get("Content-Length", 0))
-    cuerpo = self.rfile.read(n) if 0 < n <= 16_000_000 else b""
-    if ruta.endswith("/pair"):
-        _nodo_pair(self, cuerpo)
-    elif not hmac.compare_digest(self.headers.get("X-Node-Key", ""), nodo_key()):
-        self.send_json({"error": "no autorizado"}, 403)
-    elif ruta.endswith("/poll"):
-        _nodo["visto"] = time.time()
-        try:
-            while True:   # se saltan los pedidos de gente que ya se fue
-                job = _nodo["cola"].get(timeout=25)
-                if job["id"] in _nodo["esperando"]:
-                    break
-            print("nodo: pedido enviado al telefono:", job["url"][:90], flush=True)
-            self.send_json(job)
-        except _q.Empty:
-            self.send_response(204)
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-        _nodo["visto"] = time.time()
-    else:
-        try:
-            r = json.loads(cuerpo)
-            slot = _nodo["esperando"].get(r["id"])
-            print("nodo: resultado del telefono:", r["status"], len(str(r["body"])), "bytes", "(nadie esperaba)" if not slot else "", flush=True)
-            if slot:
-                slot["r"] = {"status": int(r["status"]), "body": str(r["body"])}
-                slot["ev"].set()
-            self.send_json({"ok": True})
-        except Exception:
-            self.send_json({"error": "resultado no valido"}, 400)
-    return True
-
-
-_get_original, _post_original = Handler.do_GET, getattr(Handler, "do_POST", None)
+_get_original = Handler.do_GET
 
 
 def _do_get(self):
-    if not _nodo_get(self):
-        _get_original(self)
+    p = urllib.parse.urlsplit(self.path)
+    if p.path == _pre() + "/api/page":
+        u = urllib.parse.parse_qs(p.query).get("u", [""])[0]
+        if not re.match(r"^https?://", u) or len(u) > 2000:
+            return self.send_json({"error": "direccion no valida"}, 400)
+        return _pagina_local(self, u)
+    if MODO_PELIS and p.path != _pre() + "/api/ping":
+        return self.send_error(404)   # el servidor de peliculas no sirve nada mas
+    _get_original(self)
 
 
-def _do_post(self):
-    if _nodo_post(self):
-        return
-    if _post_original:
-        return _post_original(self)
-    self.send_error(404)
-
-
-Handler.do_GET, Handler.do_POST = _do_get, _do_post
+Handler.do_GET = _do_get
 
 
 if __name__ == "__main__":
-    import sys
-    if sys.argv[1:2] == ["codigo"]:
-        c = "".join(_s.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(8))
-        _PAIRFILE.write_text(c + " " + str(time.time() + 600))
-        _PAIRFILE.chmod(0o600)
-        try:
-            st = _PAIRFILE.parent.stat()
-            os.chown(_PAIRFILE, st.st_uid, st.st_gid)   # si lo corres como root, que el servicio pueda leerlo
-        except OSError:
-            pass
-        print("Codigo de emparejamiento (vale 10 minutos, un solo uso): %s-%s" % (c[:4], c[4:]))
-        raise SystemExit
+    if MODO_PELIS:
+        print("Modo PELICULAS: solo /api/page en http://%s:%d" % (HOST, PORT))
+        Server((HOST, PORT), Handler).serve_forever()
     print("yt-dlp:", YTDLP, "(OK)" if ytdlp_ok() else "(NO ENCONTRADO)")
     print("Carriles yt-dlp: %d de video + %d de búsqueda/canales" % (SLOTS_HEAVY, SLOTS_LIGHT))
     print("JS runtime:", js_args() or "ninguno (YouTube puede fallar)")
