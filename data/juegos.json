@@ -28,11 +28,20 @@
   "licencia": "Subido por terceros al Archive; derechos de su autor"
  },
  {
+  "nombre": "All your base are belong to us",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash_allyourbase/AYB2.swf",
+  "fuente": "Internet Archive: flash_allyourbase",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/flash_allyourbase"
+ },
+ {
   "nombre": "Badger",
   "categoria": "Flash",
   "swf": "https://archive.org/download/flash_badger/badger.swf",
   "fuente": "Internet Archive: flash_badger",
-  "licencia": "Subido por terceros al Archive; derechos de su autor"
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/flash_badger"
  },
  {
   "nombre": "Black Licorice (Flash)",
@@ -63,6 +72,14 @@
   "licencia": "Subido por terceros al Archive; derechos de su autor"
  },
  {
+  "nombre": "Bubble Wrap",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash_bubblewrap/bubblewrap.swf",
+  "fuente": "Internet Archive: flash_bubblewrap",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/flash_bubblewrap"
+ },
+ {
   "nombre": "Cannibals & Missioneries",
   "categoria": "Flash",
   "swf": "https://archive.org/download/cannibals-missioneries/Cannibals_%26_Missioneries.swf",
@@ -70,11 +87,35 @@
   "licencia": "Subido por terceros al Archive; derechos de su autor"
  },
  {
+  "nombre": "Caramelldansen (HD Remake)",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash_Caramelldansen/flash_Caramelldansen.swf",
+  "fuente": "Internet Archive: flash_Caramelldansen",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/flash_Caramelldansen"
+ },
+ {
+  "nombre": "Castle Cat",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/1100_castle_cat/castle_cat.swf",
+  "fuente": "Internet Archive: 1100_castle_cat",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/1100_castle_cat"
+ },
+ {
   "nombre": "Causality",
   "categoria": "Puzzle",
   "swf": "https://archive.org/download/flash_games/causality.swf",
   "fuente": "Internet Archive: flash_games",
   "licencia": "Gratis para jugar; derechos de su autor"
+ },
+ {
+  "nombre": "Do You Like Waffles?",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/waffles_swf/waffles.swf",
+  "fuente": "Internet Archive: waffles_swf",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/waffles_swf"
  },
  {
   "nombre": "Don't Shoot the Puppy",
@@ -89,6 +130,14 @@
   "swf": "https://archive.org/download/dragracerv3_202012/20.swf",
   "fuente": "Internet Archive: dragracerv3_202012",
   "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Drum Machine",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash_Drum_Machine/flash_Drum_Machine.swf",
+  "fuente": "Internet Archive: flash_Drum_Machine",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/flash_Drum_Machine"
  },
  {
   "nombre": "Escaping the Prison",
@@ -126,6 +175,22 @@
   "licencia": "Subido por terceros al Archive; derechos de su autor"
  },
  {
+  "nombre": "Flash Player Is Dead Supported!",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash-is-dead/Flash%20Is%20Dead.swf",
+  "fuente": "Internet Archive: flash-is-dead",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/flash-is-dead"
+ },
+ {
+  "nombre": "Fly Guy",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flyguy_flash/flyguy_flash.swf",
+  "fuente": "Internet Archive: flyguy_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/flyguy_flash"
+ },
+ {
   "nombre": "Get to the Top Althrough There is No Top BFDI",
   "categoria": "Flash",
   "swf": "https://archive.org/download/bfdi_swf/ag-bfdi.swf",
@@ -161,6 +226,22 @@
   "licencia": "Subido por terceros al Archive; derechos de su autor"
  },
  {
+  "nombre": "League Bowling",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/1100_league_bowling/league_bowling.swf",
+  "fuente": "Internet Archive: 1100_league_bowling",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/1100_league_bowling"
+ },
+ {
+  "nombre": "Lobster Magnet",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/lobster-magnet/lobster-magnet.swf",
+  "fuente": "Internet Archive: lobster-magnet",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/lobster-magnet"
+ },
+ {
   "nombre": "Meet the ZooPals",
   "categoria": "Flash",
   "swf": "https://archive.org/download/meetthezoopals/carousel.swf",
@@ -180,6 +261,14 @@
   "swf": "https://archive.org/download/flash_papaspizzeria/papaspizzeria_v2.swf",
   "fuente": "Internet Archive: flash_papaspizzeria",
   "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Peanut Butter Jelly Time",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/peanut-butter-jelly-time/peanutbutterjelly.swf",
+  "fuente": "Internet Archive: peanut-butter-jelly-time",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/peanut-butter-jelly-time"
  },
  {
   "nombre": "Pilsner Urquell Beer game",
@@ -203,6 +292,14 @@
   "licencia": "Gratis para jugar; derechos de su autor"
  },
  {
+  "nombre": "Radiskull Chapter 1: I Am The Radiskull",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/Radiskull_Chapter_01/Radiskull_Chapter_01.swf",
+  "fuente": "Internet Archive: Radiskull_Chapter_01",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/Radiskull_Chapter_01"
+ },
+ {
   "nombre": "Riddle School",
   "categoria": "Aventura",
   "swf": "https://archive.org/download/flash_games/riddle_school.swf",
@@ -215,6 +312,14 @@
   "swf": "https://archive.org/download/robotunicornattack_flash/robotunicornattack_flash.swf",
   "fuente": "Internet Archive: robotunicornattack_flash",
   "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Rock Paper Siz The Game",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/1100_rock_paper_siz/rock_paper_siz.swf",
+  "fuente": "Internet Archive: 1100_rock_paper_siz",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/1100_rock_paper_siz"
  },
  {
   "nombre": "Social Interaction Trainer",
@@ -301,6 +406,22 @@
   "licencia": "Subido por terceros al Archive; derechos de su autor"
  },
  {
+  "nombre": "The Terrible Secret of Space, by The Laziest Men on Mars",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/terriblesecretofspace/terriblesecretofspace.swf",
+  "fuente": "Internet Archive: terriblesecretofspace",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/terriblesecretofspace"
+ },
+ {
+  "nombre": "The Ultimate Showdown of Ultimate Destiny",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/The_Ultimate_Showdown_of_Ultimate_Destiny/The_Ultimate_Showdown_of_Ultimate_Destiny.swf",
+  "fuente": "Internet Archive: The_Ultimate_Showdown_of_Ultimate_Destiny",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/The_Ultimate_Showdown_of_Ultimate_Destiny"
+ },
+ {
   "nombre": "The Urinal Game",
   "categoria": "Flash",
   "swf": "https://archive.org/download/urinalgame/urinalgame.swf",
@@ -315,6 +436,14 @@
   "licencia": "Subido por terceros al Archive; derechos de su autor"
  },
  {
+  "nombre": "There She Is!! (떳다 그녀!!)",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/flash_There_She_Is/flash_There_She_Is.swf",
+  "fuente": "Internet Archive: flash_There_She_Is",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/flash_There_She_Is"
+ },
+ {
   "nombre": "Winnie the Pooh's Home Run Derby (English)",
   "categoria": "Flash",
   "swf": "https://archive.org/download/homerunderby_en/homerunderby_en.swf",
@@ -322,11 +451,27 @@
   "licencia": "Subido por terceros al Archive; derechos de su autor"
  },
  {
+  "nombre": "Yes & No: A Dyseducational Road Movie",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/yes_flash/yes.swf",
+  "fuente": "Internet Archive: yes_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/yes_flash"
+ },
+ {
   "nombre": "You Are An Idiot! Virus",
   "categoria": "Flash",
   "swf": "https://archive.org/download/youare_202403/youare.swf",
   "fuente": "Internet Archive: youare_202403",
   "licencia": "Subido por terceros al Archive; derechos de su autor"
+ },
+ {
+  "nombre": "Zoo Keeper",
+  "categoria": "Flash",
+  "swf": "https://archive.org/download/zookeeper_flash/zookeeper.swf",
+  "fuente": "Internet Archive: zookeeper_flash",
+  "licencia": "Subido por terceros al Archive; derechos de su autor",
+  "img": "https://archive.org/services/img/zookeeper_flash"
  },
  {
   "nombre": "チーズクエスト",

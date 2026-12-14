@@ -6,6 +6,13 @@ const Games = (() => {
   const PAGE = 60;
   let all = [], shown = PAGE, ruffleP = null, player = null, loaded = false;
 
+  const NO_IMG = new Set(['flash_games']);   // item con varios juegos: su imagen no representa a ninguno
+  function miniatura(g) {
+    if (g.img !== undefined) return g.img;
+    const m = /^https:\/\/archive\.org\/download\/([\w.\-]+)\//.exec(g.swf || '');
+    return m && !NO_IMG.has(m[1]) ? 'https://archive.org/services/img/' + m[1] : '';
+  }
+
   const status = t => { $('games-status').textContent = t || ''; };
 
   function loadRuffle() {
@@ -27,10 +34,15 @@ const Games = (() => {
 
   function render() {
     const list = filtered();
-    $('games-grid').replaceChildren(...list.slice(0, shown).map(g =>
-      el('button', { class: 'game-card', type: 'button', onclick: () => open(g) },
+    $('games-grid').replaceChildren(...list.slice(0, shown).map(g => {
+      const pic = el('div', { class: 'gimg' }, el('span', { class: 'gini', text: g.nombre.charAt(0).toUpperCase() }));
+      const src = miniatura(g);
+      if (src) { const im = el('img', { src, alt: '', loading: 'lazy' }); im.addEventListener('error', () => im.remove()); pic.append(im); }
+      return el('button', { class: 'game-card', type: 'button', onclick: () => open(g) },
+        pic,
         el('span', { class: 'gt', text: g.nombre }),
-        el('span', { class: 'gc', text: g.categoria || 'Flash' }))));
+        el('span', { class: 'gc', text: g.categoria || 'Flash' }));
+    }));
     $('games-more').hidden = list.length <= shown;
     status(list.length ? list.length + (list.length === 1 ? ' juego' : ' juegos') : (all.length ? 'Ningún juego coincide.' : 'Aún no hay juegos en el catálogo.'));
   }
