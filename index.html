@@ -6,6 +6,7 @@
 <title>DeepPlayer</title>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/holyopsec.css">
+<link rel="stylesheet" href="css/games.css">
 </head>
 <body>
 
@@ -15,6 +16,7 @@
   <p id="hos-estado"></p>
   <div id="hos-elegir" class="hos-opts" hidden>
     <button id="hos-yt" class="hos-opt" type="button">YouTube</button>
+    <button id="hos-games" class="hos-opt" type="button">Juegos Flash</button>
   </div>
   <div id="hos-acc" class="hos-acc" hidden>
     <button id="hos-retry" class="hos-opt" type="button">Reintentar</button>
@@ -39,6 +41,7 @@
     <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></symbol>
     <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></symbol>
     <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+    <symbol id="i-games" viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="11" rx="4"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="16" cy="11.5" r=".8"/><circle cx="18.5" cy="13.5" r=".8"/></symbol>
     <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/></symbol>
   </defs>
 </svg>
@@ -51,6 +54,7 @@
     <button data-view="shorts"><svg class="ic"><use href="#i-shorts"/></svg><span>Shorts</span></button>
     <button data-view="channels"><svg class="ic"><use href="#i-channels"/></svg><span>Canales</span></button>
     <button data-view="music"><svg class="ic"><use href="#i-music"/></svg><span>Música</span></button>
+    <button data-view="games"><svg class="ic"><use href="#i-games"/></svg><span>Juegos Flash</span></button>
     <button data-view="library"><svg class="ic"><use href="#i-library"/></svg><span>Biblioteca</span></button>
     <button data-view="favs"><svg class="ic"><use href="#i-favs"/></svg><span>Favoritos</span></button>
     <button data-view="profile"><svg class="ic"><use href="#i-profile"/></svg><span>Perfil</span></button>
@@ -157,6 +161,31 @@
     <h2>Música</h2><div id="fav-music" class="list"></div>
   </section>
 
+  <!-- JUEGOS FLASH -->
+  <section id="view-games" class="view">
+    <div id="games-player" class="player-box" hidden>
+      <div class="player-head">
+        <strong id="games-title"></strong>
+        <span>
+          <button id="games-full" class="btn" type="button">Pantalla completa</button>
+          <button id="games-close" class="btn" type="button">Cerrar</button>
+        </span>
+      </div>
+      <div id="games-stage" class="games-stage"></div>
+      <p id="games-info" class="muted"></p>
+    </div>
+    <div id="games-form-wrap">
+      <div class="searchbar">
+        <svg class="ic"><use href="#i-search"/></svg>
+        <input id="games-q" type="search" placeholder="Busca un juego…">
+      </div>
+      <select id="games-cat"></select>
+    </div>
+    <div id="games-status" class="msg"></div>
+    <div id="games-grid" class="games-grid"></div>
+    <div class="center"><button id="games-more" class="btn" type="button" hidden>Mostrar más</button></div>
+  </section>
+
   <!-- PERFIL -->
 
   <section id="view-profile" class="view">
@@ -241,6 +270,7 @@
 <script src="js/shorts.js"></script>
 <script src="js/music.js"></script>
 <script src="js/library.js"></script>
+<script src="js/games.js"></script>
 <script src="js/app.js"></script>
 <script src="js/holyopsec.js"></script>
 </body>

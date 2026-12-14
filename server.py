@@ -3,7 +3,7 @@
 
 Uso:  python3 server.py   ->   http://localhost:8000
 """
-import json, os, re, shutil, subprocess, threading, time
+import hashlib, json, os, re, shutil, subprocess, threading, time
 import urllib.error, urllib.parse, urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -318,6 +318,76 @@ def streams_ttl(val):
         return 1200
     return max(300, min(4 * 3600, min(exps) - now - 900))
 
+# ---------- Juegos Flash: el servidor baja el .swf una vez y lo entrega desde su cache ----------
+SWF_DIR = Path(os.environ.get("SWF_DIR") or (Path.home() / ".cache" / "deepplayer-swf"))
+SWF_MAX = 25 * 1024 * 1024                                        # un juego no puede pesar mas de esto
+SWF_CACHE_MAX = int(os.environ.get("SWF_CACHE_MB", "500")) * 1024 * 1024   # tope del cache en disco; borra los menos usados
+_swf_sem = threading.BoundedSemaphore(3)                          # descargas a la vez
+
+
+def _swf_host_ok(host):
+    host = (host or "").lower().rstrip(".")
+    return host == "archive.org" or host.endswith(".archive.org")
+
+
+class _SwfRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        p = urllib.parse.urlparse(newurl)
+        if p.scheme != "https" or not _swf_host_ok(p.hostname):
+            raise urllib.error.URLError("redireccion a un host no permitido")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _swf_prune():
+    try:
+        fs = sorted(SWF_DIR.glob("*.swf"), key=lambda f: f.stat().st_mtime)
+        total = sum(f.stat().st_size for f in fs)
+        while fs and total > SWF_CACHE_MAX:
+            f = fs.pop(0)
+            total -= f.stat().st_size
+            f.unlink()
+    except OSError:
+        pass
+
+
+def swf_get(url):
+    """Ruta del .swf en cache; lo descarga del Internet Archive si todavia no esta. ValueError = pedido no valido."""
+    p = urllib.parse.urlparse(url)
+    if p.scheme != "https" or not _swf_host_ok(p.hostname) or not p.path.lower().endswith(".swf"):
+        raise ValueError("solo se permiten .swf de archive.org")
+    SWF_DIR.mkdir(parents=True, exist_ok=True)
+    f = SWF_DIR / (hashlib.sha1(url.encode()).hexdigest() + ".swf")
+    if f.exists():
+        try:
+            f.touch()
+        except OSError:
+            pass
+        return f
+    tmp = f.with_name(f.name + ".part%d" % threading.get_ident())
+    try:
+        opener = urllib.request.build_opener(_SwfRedirect)
+        with opener.open(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=30) as r, open(tmp, "wb") as out:
+            n = 0
+            while True:
+                c = r.read(256 * 1024)
+                if not c:
+                    break
+                if n == 0 and c[:3] not in (b"FWS", b"CWS", b"ZWS"):
+                    raise ValueError("el archivo no es un SWF")
+                n += len(c)
+                if n > SWF_MAX:
+                    raise ValueError("el juego pesa demasiado (maximo 25 MB)")
+                out.write(c)
+        os.replace(tmp, f)
+    finally:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+    print("juego: guardado %s (%d KB)" % (p.path, f.stat().st_size // 1024), flush=True)
+    _swf_prune()
+    return f
+
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
@@ -428,7 +498,29 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(streams_para(viewer_ip(self), cached("v:" + vid, streams_ttl, lambda: streams(vid))))
         if path == "proxy":
             return self.proxy(qs)
+        if path == "swf":
+            return self.swf(qs)
         self.send_json({"error": "no existe"}, 404)
+
+    def swf(self, qs):
+        url = qs.get("u", [""])[0]
+        if not _swf_sem.acquire(timeout=20):
+            return self.send_json({"error": "servidor ocupado, intenta de nuevo"}, 429)
+        try:
+            f = swf_get(url)
+        except ValueError as e:
+            return self.send_json({"error": str(e)}, 403)
+        except (urllib.error.URLError, OSError) as e:
+            return self.send_json({"error": "no se pudo bajar el juego: %s" % e}, 424)
+        finally:
+            _swf_sem.release()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-shockwave-flash")
+        self.send_header("Content-Length", str(f.stat().st_size))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        with open(f, "rb") as fh:
+            shutil.copyfileobj(fh, self.wfile)
 
     def proxy(self, qs):
         bump("proxy_open")

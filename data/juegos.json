@@ -1,0 +1,6 @@
+[
+  { "nombre": "QWOP", "categoria": "Arcade", "swf": "https://archive.org/download/flash_games/qwop.swf", "fuente": "Internet Archive: flash_games", "licencia": "Gratis para jugar; derechos de su autor" },
+  { "nombre": "Boxhead", "categoria": "Accion", "swf": "https://archive.org/download/flash_games/boxhead.swf", "fuente": "Internet Archive: flash_games", "licencia": "Gratis para jugar; derechos de su autor" },
+  { "nombre": "Riddle School", "categoria": "Aventura", "swf": "https://archive.org/download/flash_games/riddle_school.swf", "fuente": "Internet Archive: flash_games", "licencia": "Gratis para jugar; derechos de su autor" },
+  { "nombre": "Causality", "categoria": "Puzzle", "swf": "https://archive.org/download/flash_games/causality.swf", "fuente": "Internet Archive: flash_games", "licencia": "Gratis para jugar; derechos de su autor" }
+]

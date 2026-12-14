@@ -8,6 +8,7 @@
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
     if (view !== 'channel' && location.hash !== '#' + view) history.replaceState(null, '', '#' + view);
     if (view !== 'channel' && (typeof Shorts !== 'undefined' && Shorts)) Shorts.close();
+    if (view !== 'games' && typeof Games !== 'undefined') Games.stop();
     if (view === 'channels' && (typeof Channels !== 'undefined' && Channels)) Channels.renderRecent();
     window.scrollTo({ top: 0 });
   }
@@ -119,6 +120,7 @@
 
     Channels.init();
     Shorts.init();
+    Games.init();
 
     const start = location.hash.slice(1);
     if (start.startsWith('c/')) Channels.open(decodeURIComponent(start.slice(2)));   // enlace directo a un canal: #c/@usuario
