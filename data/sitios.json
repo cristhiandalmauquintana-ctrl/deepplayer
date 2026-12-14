@@ -2,7 +2,7 @@
   "sitios": [
     {
       "nombre": "JustWatch",
-      "url": "https://www.justwatch.com",
+      "url": "https://fzmovie.sbs/",
       "categoria": "Peliculas",
       "gratis": true,
       "abrir": "visor",
