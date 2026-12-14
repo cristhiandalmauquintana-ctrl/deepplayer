@@ -2,8 +2,9 @@
 // el servidor solo descarga el .swf del Internet Archive una vez y lo entrega desde su cache.
 const Games = (() => {
   const $ = id => document.getElementById(id);
+  const RUFFLE = 'https://unpkg.com/@ruffle-rs/ruffle@0.8.0/ruffle.js';
   const PAGE = 60;
-  let all = [], shown = PAGE, ruffleP = null, player = null, loaded = false, baseCache = null;
+  let all = [], shown = PAGE, ruffleP = null, player = null, loaded = false;
 
   const NO_IMG = new Set(['flash_games']);   // item con varios juegos: su imagen no representa a ninguno
   function miniatura(g) {
@@ -14,14 +15,11 @@ const Games = (() => {
 
   const status = t => { $('games-status').textContent = t || ''; };
 
-  // Ruffle tambien sale del servidor propio (que lo baja una vez y lo guarda), no de un CDN.
-  function loadRuffle(base) {
-    if (window.RufflePlayer && window.RufflePlayer.newest) return Promise.resolve();
+  function loadRuffle() {
+    if (window.RufflePlayer) return Promise.resolve();
     if (!ruffleP) ruffleP = new Promise((ok, no) => {
-      window.RufflePlayer = window.RufflePlayer || {};
-      window.RufflePlayer.config = Object.assign({}, window.RufflePlayer.config, { publicPath: base + '/api/ruffle/' });
       const s = document.createElement('script');
-      s.src = base + '/api/ruffle/ruffle.js';
+      s.src = RUFFLE;
       s.onload = () => ok();
       s.onerror = () => { ruffleP = null; s.remove(); no(new Error('No se pudo cargar el emulador (Ruffle). Revisa tu conexión.')); };
       document.head.append(s);
@@ -38,7 +36,7 @@ const Games = (() => {
     const list = filtered();
     $('games-grid').replaceChildren(...list.slice(0, shown).map(g => {
       const pic = el('div', { class: 'gimg' }, el('span', { class: 'gini', text: g.nombre.charAt(0).toUpperCase() }));
-      const orig = miniatura(g), src = orig && baseCache ? baseCache + '/api/img?u=' + encodeURIComponent(orig) : '';
+      const src = miniatura(g);
       if (src) { const im = el('img', { src, alt: '', loading: 'lazy' }); im.addEventListener('error', () => im.remove()); pic.append(im); }
       return el('button', { class: 'game-card', type: 'button', onclick: () => open(g) },
         pic,
@@ -74,7 +72,7 @@ const Games = (() => {
     const base = await Api.base();
     if (!base) return status('No hay conexión con el servidor: los juegos se descargan por él.');
     status('Cargando el emulador…');
-    try { await loadRuffle(base); } catch (e) { return status(e.message); }
+    try { await loadRuffle(); } catch (e) { return status(e.message); }
     stop();
     status('');
     player = window.RufflePlayer.newest().createPlayer();
@@ -96,7 +94,6 @@ const Games = (() => {
     $('games-close').addEventListener('click', stop);
     $('games-full').addEventListener('click', () => { const s = $('games-stage'); if (s.requestFullscreen) s.requestFullscreen().catch(() => {}); });
     load();
-    Api.base().then(b => { if (b) { baseCache = b; render(); } }).catch(() => {});
   }
 
   return { init, stop };
