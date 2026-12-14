@@ -319,6 +319,31 @@ def streams_ttl(val):
     return max(300, min(4 * 3600, min(exps) - now - 900))
 
 
+# ---------- Cine: maximo de moviles viendo a la vez (los PC no ocupan cupo) ----------
+CINE_MAX_MOVILES = int(os.environ.get("CINE_MAX_MOVILES", "3"))
+CINE_TTL = 90        # sin aviso durante estos segundos, el cupo se libera
+_cine = {}           # id del dispositivo -> ultimo aviso
+_cine_lock = threading.Lock()
+
+
+def cine_turno(dev, movil, soltar=False):
+    now = time.time()
+    with _cine_lock:
+        for k in [k for k, t in _cine.items() if now - t > CINE_TTL]:
+            del _cine[k]
+        if soltar:
+            _cine.pop(dev, None)
+        elif movil:
+            if dev not in _cine and len(_cine) >= CINE_MAX_MOVILES:
+                return False
+            _cine[dev] = now
+        return True
+
+
+CINE_RUTAS = ("/advancedsearch.php?", "/metadata/", "/download/", "/services/img/")
+MODO_PELIS = os.environ.get("MODE") == "pelis"   # segundo servidor/tunel: solo cine
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(ROOT), **kw)
@@ -355,6 +380,15 @@ class Handler(SimpleHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         if KEY:
             prefix = "/" + KEY + "/api/"
+            if u.path == "/" + KEY:
+                self.send_response(301)
+                self.send_header("Location", "/" + KEY + "/")
+                return self.end_headers()
+            resto = u.path[len(KEY) + 1:]
+            # La web se sirve con la clave; solo estos archivos (nunca .git, scripts ni server.py).
+            if u.path.startswith("/" + KEY + "/") and re.match(r"^/(|index\.html|(css|js|data)/[\w-]+\.(css|js|json)|[\w-]+\.png)$", resto):
+                self.path = resto
+                return super().do_GET()
             if not u.path.startswith(prefix):
                 return self.send_error(404)
             u = u._replace(path=u.path[len(KEY) + 1:])
@@ -372,6 +406,10 @@ class Handler(SimpleHTTPRequestHandler):
 
     def api(self, u):
         path, qs = u.path[5:], urllib.parse.parse_qs(u.query)
+        if MODO_PELIS and path != "ping" and not path.startswith("cine/"):
+            return self.send_error(404)
+        if path == "cine/a":
+            return self.cine_proxy(qs)
         if path == "ping":
             if not ytdlp_ok():
                 return self.send_json({"error": "yt-dlp no instalado"}, 503)
@@ -388,6 +426,13 @@ class Handler(SimpleHTTPRequestHandler):
                             "PREMIUM_VIEWERS": PREMIUM_VIEWERS, "MAX_HEIGHT_PREMIUM": MAX_HEIGHT_PREMIUM, "REDUCED_KBPS": REDUCED_KBPS}
             st["viewers_activos"] = len(_viewers)
             return self.send_json(st)
+        if path == "cine/turno":
+            dev = qs.get("d", [""])[0]
+            if not re.match(r"^[\w-]{8,40}$", dev):
+                return self.send_json({"error": "dispositivo no valido"}, 400)
+            movil = bool(re.search(r"Mobi|Android|iPhone|iPad", self.headers.get("User-Agent", "")))
+            ok = cine_turno(dev, movil, qs.get("fin", [""])[0] == "1")
+            return self.send_json({"ok": ok, "max": CINE_MAX_MOVILES})
         if path == "search":
             q = qs.get("q", [""])[0].strip()
             if not q:
@@ -420,6 +465,37 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "proxy":
             return self.proxy(qs)
         self.send_json({"error": "no existe"}, 404)
+
+    def cine_proxy(self, qs):
+        p = qs.get("p", [""])[0]
+        if not p.startswith(CINE_RUTAS) or ".." in p or any(c <= " " for c in p):
+            return self.send_json({"error": "ruta no permitida"}, 403)
+        if p.startswith("/download/"):   # el video exige cupo
+            movil = bool(re.search(r"Mobi|Android|iPhone|iPad", self.headers.get("User-Agent", "")))
+            dev = qs.get("d", [""])[0]
+            if movil and (not dev or not cine_turno(dev, movil)):
+                return self.send_json({"error": "cupo lleno"}, 429)
+        headers = {"User-Agent": UA}
+        if self.headers.get("Range"):
+            headers["Range"] = self.headers["Range"]
+        try:
+            resp = urllib.request.urlopen(urllib.request.Request("https://archive.org" + p, headers=headers), timeout=30)
+        except urllib.error.HTTPError as e:
+            return self.send_json({"error": "archive.org respondio %d" % e.code}, e.code)
+        except (urllib.error.URLError, OSError):
+            return self.send_json({"error": "no se pudo conectar con archive.org"}, 502)
+        with resp:
+            host = urllib.parse.urlsplit(resp.geturl()).hostname or ""
+            if host != "archive.org" and not host.endswith(".archive.org"):
+                return self.send_json({"error": "host no permitido"}, 403)
+            self.send_response(resp.status)
+            for h in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
+                if resp.headers.get(h):
+                    self.send_header(h, resp.headers[h])
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            while chunk := resp.read(64 * 1024):
+                self.wfile.write(chunk)
 
     def proxy(self, qs):
         bump("proxy_open")
@@ -475,175 +551,7 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
 
 
-# ---------- Paginas de peliculas y series: las descarga y limpia el propio servidor ----------
-MODO_PELIS = os.environ.get("MODE") == "pelis"   # segundo servidor/tunel: solo sirve /api/page
-_SITIOS = ROOT / "data" / "sitios.json"
-_permitidos = {"mtime": 0.0, "hosts": set()}
-
-
-def _sitio_permitido(host):
-    """Solo se cargan los dominios de data/sitios.json (menos los de apertura externa). Opcional por sitio: \"dominios\": [...]"""
-    try:
-        m = _SITIOS.stat().st_mtime
-        if m != _permitidos["mtime"]:
-            hs = set()
-            for sitio in json.loads(_SITIOS.read_text(encoding="utf-8")).get("sitios", []):
-                if sitio.get("abrir") == "externa":
-                    continue
-                h = urllib.parse.urlsplit(sitio.get("url", "")).hostname
-                if h:
-                    hs.add(h.lower().removeprefix("www."))
-                hs.update(str(d).lower().removeprefix("www.") for d in sitio.get("dominios", []))
-            _permitidos.update(mtime=m, hosts=hs)
-    except Exception:
-        return False
-    h = host.lower().removeprefix("www.")
-    return any(h == d or h.endswith("." + d) for d in _permitidos["hosts"])
-
-
-def _pre():
-    return "/" + KEY if KEY else ""
-
-
-import http.client, ipaddress, socket, ssl, zlib
-
-PAGINAS_LOCAL = int(os.environ.get("PAGINAS_LOCAL", "4"))   # paginas que se descargan a la vez
-_pag_sem = threading.BoundedSemaphore(PAGINAS_LOCAL)
-_BLOQ = tuple("""doubleclick.net googlesyndication.com googleadservices.com adservice.google.com 2mdn.net adnxs.com taboola.com outbrain.com popads.net propellerads.com adsterra.com exoclick.com juicyads.com trafficjunky.net popcash.net clickadu.com hilltopads.net mgid.com revcontent.com criteo.com criteo.net pubmatic.com rubiconproject.com openx.net amazon-adsystem.com adform.net adcash.com onclickads.net adskeeper.com yllix.com ad-maven.com admaven.com richpush.co pushwoosh.com bidvertiser.com zedo.com smartadserver.com casalemedia.com moatads.com scorecardresearch.com""".split())
-_UA_PAG = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-_RE_ETIQ = re.compile(r"""<(script|iframe|img|link)\b[^>]*?(?:src|href)\s*=\s*["']?(?:https?:)?//([^/"'\s>?#]+)[^>]*>(?:\s*</\1>)?""", re.I)
-_RE_CSP = re.compile(r"""<meta[^>]+http-equiv\s*=\s*["']?(?:content-security-policy|x-frame-options)[^>]*>""", re.I)
-_RE_HEAD = re.compile(r"<head[^>]*>", re.I)
-_LIM_PAG = 5 * 1024 * 1024
-_SCRIPT_NAV = "<script>" + "(function () {\n  function ir(u) { try { parent.postMessage({ deepplayerVisor: u }, '*'); } catch (e) {} }\n  document.addEventListener('click', function (e) {\n    if (e.button) return;\n    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;\n    if (!a) return;\n    var raw = a.getAttribute('href') || '';\n    if (!raw || raw.charAt(0) === '#' || /^(javascript|mailto|tel|data|blob):/i.test(raw)) return;\n    if (!/^https?:/i.test(a.href)) return;\n    e.preventDefault(); e.stopImmediatePropagation(); ir(a.href);\n  }, true);\n  document.addEventListener('submit', function (e) {\n    var f = e.target;\n    if (!f || f.tagName !== 'FORM') return;\n    e.preventDefault(); e.stopImmediatePropagation();\n    var u = new URL(f.getAttribute('action') || '', document.baseURI);\n    if ((f.method || 'get').toLowerCase() === 'get') {\n      new FormData(f).forEach(function (v, k) { if (typeof v === 'string') u.searchParams.set(k, v); });\n    }\n    ir(u.href);\n  }, true);\n})();" + "</script>"   # enlaces y busquedas de la pagina piden la nueva al servidor
-
-
-def _host_bloqueado(host):
-    h = host.lower().split(":")[0]
-    return any(h == b or h.endswith("." + b) for b in _BLOQ)
-
-
-def _destino_publico(host, port):
-    """Resuelve el nombre y rechaza todo lo que no sea una IP publica (localhost, red local, 169.254.x, etc.)."""
-    infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    if not infos:
-        raise OSError("sin direccion")
-    for _f, _t, _p, _c, sa in infos:
-        ip = ipaddress.ip_address(sa[0].split("%")[0])
-        if not ip.is_global or ip.is_multicast:
-            raise OSError("Destino no permitido")
-    return infos[0][4]
-
-
-class _ConnSegura(http.client.HTTPConnection):
-    def connect(self):   # se conecta a la IP ya validada, no vuelve a resolver el nombre
-        sa = _destino_publico(self.host, self.port)
-        self.sock = socket.create_connection((sa[0], sa[1]), self.timeout)
-
-
-class _ConnSeguraTLS(http.client.HTTPSConnection):
-    def connect(self):
-        sa = _destino_publico(self.host, self.port)
-        raw = socket.create_connection((sa[0], sa[1]), self.timeout)
-        self.sock = ssl.create_default_context().wrap_socket(raw, server_hostname=self.host)
-
-
-def cargar_local(url):
-    """Descarga la pagina, le quita anuncios y bloqueos de incrustacion. Devuelve (codigo, html o mensaje)."""
-    t0, actual = time.time(), url
-    try:
-        for _ in range(6):   # redirecciones a mano: cada salto se valida
-            u = urllib.parse.urlsplit(actual)
-            if u.scheme not in ("http", "https") or not u.hostname or _host_bloqueado(u.hostname):
-                return 400, "Direccion no valida o bloqueada"
-            if not _sitio_permitido(u.hostname):
-                return 403, "Este sitio no esta en la lista de DeepPlayer"
-            conn = (_ConnSeguraTLS if u.scheme == "https" else _ConnSegura)(u.hostname, u.port or (443 if u.scheme == "https" else 80), timeout=10)
-            try:
-                conn.request("GET", (u.path or "/") + ("?" + u.query if u.query else ""),
-                             headers={"User-Agent": _UA_PAG, "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
-                                      "Accept-Language": "es,en;q=0.8", "Accept-Encoding": "identity"})
-                r = conn.getresponse()
-                if r.status in (301, 302, 303, 307, 308) and r.getheader("Location"):
-                    actual = urllib.parse.urljoin(actual, r.getheader("Location"))
-                    continue
-                ct = r.getheader("Content-Type", "")
-                if "html" not in ct.lower():
-                    return 415, "Solo se sirven paginas HTML"
-                buf = bytearray()
-                while True:
-                    if time.time() - t0 > 25:
-                        return 424, "La pagina tardo demasiado"
-                    trozo = r.read(16384)
-                    if not trozo:
-                        break
-                    buf += trozo
-                    if len(buf) > _LIM_PAG:
-                        return 400, "Pagina demasiado grande"
-                datos = bytes(buf)
-                if (r.getheader("Content-Encoding") or "").lower() in ("gzip", "x-gzip"):
-                    datos = zlib.decompressobj(31).decompress(datos, _LIM_PAG)
-                m = re.search(r"charset=([\w-]+)", ct, re.I)
-                try:
-                    html = datos.decode(m.group(1) if m else "utf-8", errors="replace")
-                except LookupError:
-                    html = datos.decode("utf-8", errors="replace")
-                break
-            finally:
-                conn.close()
-        else:
-            return 400, "Demasiadas redirecciones"
-    except Exception as e:
-        return 424, "No se pudo cargar: " + (str(e) or e.__class__.__name__)[:150]
-    html = _RE_CSP.sub("", html)
-    html = _RE_ETIQ.sub(lambda m: "" if _host_bloqueado(m.group(2)) else m.group(0), html)
-    base = '<base href="' + actual.replace('"', "%22") + '">' + _SCRIPT_NAV
-    m = _RE_HEAD.search(html)
-    html = html[:m.end()] + base + html[m.end():] if m else base + html
-    return 200, html
-
-
-def _pagina_local(self, u):
-    if not _pag_sem.acquire(timeout=15):
-        return self.send_json({"error": "Hay demasiadas paginas cargandose, intenta otra vez"}, 429)
-    try:
-        cod, cuerpo = cargar_local(u)
-    finally:
-        _pag_sem.release()
-    print("pagina local:", cod, u[:80], len(cuerpo) if cod == 200 else cuerpo, flush=True)
-    if cod != 200:
-        return self.send_json({"error": str(cuerpo)[:200]}, cod)
-    data = cuerpo.encode("utf-8")
-    self.send_response(200)
-    self.send_header("Content-Type", "text/html; charset=utf-8")
-    self.send_header("Content-Length", str(len(data)))
-    self.send_header("Access-Control-Allow-Origin", "*")
-    self.end_headers()
-    self.wfile.write(data)
-
-
-_get_original = Handler.do_GET
-
-
-def _do_get(self):
-    p = urllib.parse.urlsplit(self.path)
-    if p.path == _pre() + "/api/page":
-        u = urllib.parse.parse_qs(p.query).get("u", [""])[0]
-        if not re.match(r"^https?://", u) or len(u) > 2000:
-            return self.send_json({"error": "direccion no valida"}, 400)
-        return _pagina_local(self, u)
-    if MODO_PELIS and p.path != _pre() + "/api/ping":
-        return self.send_error(404)   # el servidor de peliculas no sirve nada mas
-    _get_original(self)
-
-
-Handler.do_GET = _do_get
-
-
 if __name__ == "__main__":
-    if MODO_PELIS:
-        print("Modo PELICULAS: solo /api/page en http://%s:%d" % (HOST, PORT))
-        Server((HOST, PORT), Handler).serve_forever()
     print("yt-dlp:", YTDLP, "(OK)" if ytdlp_ok() else "(NO ENCONTRADO)")
     print("Carriles yt-dlp: %d de video + %d de búsqueda/canales" % (SLOTS_HEAVY, SLOTS_LIGHT))
     print("JS runtime:", js_args() or "ninguno (YouTube puede fallar)")

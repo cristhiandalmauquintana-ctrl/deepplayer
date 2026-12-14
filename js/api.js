@@ -33,7 +33,9 @@ const Api = (() => {
       })
       .catch(() => {});
   };
-  const remoteReady = isRender ? loadRemote() : Promise.resolve();
+  // Si la web la sirve tu propio server (…/CLAVE/), la API está en esa misma dirección.
+  const propia = /^\/\w+\//.test(location.pathname) ? location.origin + '/' + location.pathname.split('/')[1] : '';
+  const remoteReady = isRender ? loadRemote() : propia ? loadRemote().then(() => { remoteBase = propia; }) : Promise.resolve();
   const localBase = () => remoteBase || trim(Store.get('local', ''));
   let aliveAt = 0, aliveVal = false, alivePromise = null;
   // Varias partes de la página preguntan a la vez: comparten la misma comprobación en curso.

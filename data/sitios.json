@@ -1,20 +1,10 @@
 {
-  "sitios": [
-    {
-      "nombre": "JustWatch",
-      "url": "https://fzmovie.sbs/",
-      "categoria": "Peliculas",
-      "gratis": true,
-      "abrir": "visor",
-      "nota": "Buscador de dónde ver pelis y series"
-    },
-    {
-      "nombre": "AnimeYT",
-      "url": "https://animeyt.cc",
-      "categoria": "Series",
-      "gratis": true,
-      "abrir": "visor",
-      "nota": "Anime y películas"
-    }
+  "etiqueta": "deepstudio-trusted",
+  "owner": "cristhiandalmauquintana-ctrl",
+  "secciones": [
+    { "categoria": "Peliculas", "nombre": "Todas", "consulta": "collection:feature_films AND licenseurl:*publicdomain*" },
+    { "categoria": "Peliculas", "nombre": "Comedia", "consulta": "collection:feature_films AND subject:comedy AND licenseurl:*publicdomain*" },
+    { "categoria": "Series", "nombre": "TV clásica", "consulta": "collection:classic_tv AND licenseurl:*publicdomain*" },
+    { "categoria": "Animacion", "nombre": "Dibujos", "consulta": "collection:animationandcartoons AND licenseurl:*publicdomain*" }
   ]
 }
