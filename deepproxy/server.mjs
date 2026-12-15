@@ -55,7 +55,7 @@ const srv = http.createServer((req, res) => {
       const t = randomBytes(24).toString('hex');
       sesiones.set(t, { visto: Date.now(), sockets: 0 });
       fallos = 0;
-      res.writeHead(303, { Location: '/', 'Set-Cookie': `dp=${t}; HttpOnly; Secure; SameSite=Lax; Path=/` });
+      res.writeHead(303, { Location: '/', 'Set-Cookie': `dp=${t}; HttpOnly; Secure; SameSite=None; Partitioned; Path=/` });
       res.end();
     });
     return;
@@ -63,7 +63,7 @@ const srv = http.createServer((req, res) => {
   if (!sesion(req)) return login(res);
   if (ruta === '/salir') {
     for (const [t, s] of sesiones) if (s === sesion(req)) sesiones.delete(t);
-    res.writeHead(303, { Location: '/', 'Set-Cookie': 'dp=; Max-Age=0; Path=/' });
+    res.writeHead(303, { Location: '/', 'Set-Cookie': 'dp=; Max-Age=0; Secure; SameSite=None; Partitioned; Path=/' });
     return res.end();
   }
   if (ruta === '/ping') { res.writeHead(204); return res.end(); }
