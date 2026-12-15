@@ -24,7 +24,7 @@ function sesion(req) {
   if (s) s.visto = Date.now();
   return s;
 }
-const TIPOS = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html; charset=utf-8', '.wasm': 'application/wasm' };
+const TIPOS = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html; charset=utf-8', '.wasm': 'application/wasm', '.png': 'image/png' };
 async function archivo(res, dir, nombre) {
   try {
     const data = await readFile(join(dir, normalize('/' + nombre)));
@@ -34,8 +34,8 @@ async function archivo(res, dir, nombre) {
 }
 const login = (res, aviso = '', code = 200) => {
   res.writeHead(code, { 'Content-Type': TIPOS['.html'] });
-  res.end(`<!doctype html><meta name="viewport" content="width=device-width"><h2>DeepProxy</h2><p>${aviso}</p>
-<form method="post" action="/login"><input type="password" name="p" placeholder="Contraseña" required><button>Entrar</button></form>`);
+  res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:12px;color:#e8f6ff;font-family:system-ui;background:radial-gradient(circle at top,#0d3b6e,#030814);animation:a .8s}@keyframes a{from{opacity:0}}img{width:150px;filter:drop-shadow(0 0 18px #35d0ff)}input,button{padding:12px 16px;border-radius:14px;border:1px solid #35d0ff88;background:#7fd4ff1f;color:inherit;font:inherit}button{cursor:pointer}</style>
+<img src="/holyopsec.png" alt="HolyOpSec"><h2>DeepProxy</h2><p>${aviso}</p><form method="post" action="/login"><input type="password" name="p" placeholder="Contraseña" required> <button>Entrar</button></form>`);
 };
 
 const srv = http.createServer((req, res) => {
@@ -60,6 +60,7 @@ const srv = http.createServer((req, res) => {
     });
     return;
   }
+  if (ruta === '/holyopsec.png') return archivo(res, 'public', 'holyopsec.png');
   if (!sesion(req)) return login(res);
   if (ruta === '/salir') {
     for (const [t, s] of sesiones) if (s === sesion(req)) sesiones.delete(t);

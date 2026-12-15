@@ -1,30 +1,47 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Deep Navegador</title>
 <style>
-*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:radial-gradient(circle at top,#10305c,#060b16);color:#e8f4ff;font-family:system-ui,sans-serif}
-header{display:flex;gap:6px;padding:8px;flex-wrap:wrap;background:#ffffff10;backdrop-filter:blur(10px)}
-button,input{border:1px solid #4cc9ff55;border-radius:12px;background:#ffffff14;color:inherit;padding:9px 12px;font:inherit}
-button{cursor:pointer}button:hover{background:#4cc9ff33}form{flex:1;display:flex;gap:6px;min-width:220px}input{flex:1;min-width:0}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-direction:column;overflow:hidden;color:#e8f6ff;font-family:system-ui,sans-serif;background:linear-gradient(130deg,#030814,#0a2a55,#05101f,#063b63);background-size:300% 300%;animation:mar 14s ease infinite}
+@keyframes mar{50%{background-position:100% 100%}}@keyframes entra{from{opacity:0;transform:translateY(14px)}}@keyframes brillo{50%{box-shadow:0 0 22px #35d0ff88}}@keyframes barra{from{transform:translateX(-100%)}to{transform:translateX(350%)}}
+header{display:flex;gap:8px;padding:10px;flex-wrap:wrap;background:#7fd4ff14;border-bottom:1px solid #35d0ff66;backdrop-filter:blur(16px);animation:entra .5s}
+button,input{border:1px solid #35d0ff66;border-radius:14px;background:#7fd4ff17;color:inherit;padding:11px 15px;font:inherit;transition:.2s}
+button{cursor:pointer}button:hover{background:#35d0ff40;transform:translateY(-2px);box-shadow:0 0 16px #35d0ff99}input:focus{outline:0;box-shadow:0 0 18px #35d0ffaa}
+form{flex:1;display:flex;gap:8px;min-width:220px}input{flex:1;min-width:0}
 main{flex:1;position:relative}iframe,#inicio{position:absolute;inset:0;width:100%;height:100%;border:0}iframe{background:#fff}
-#inicio{overflow:auto;padding:24px;text-align:center}.grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:16px 0}[hidden]{display:none!important}
+#inicio{overflow:auto;padding:5vh 20px;text-align:center;animation:entra .7s}h1{font-size:clamp(30px,6vw,56px);text-shadow:0 0 24px #35d0ff}
+.grid{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin:18px 0}#acc button{min-width:150px;padding:26px 18px;font-size:18px;animation:brillo 4s infinite}
+#logo{position:fixed;right:12px;bottom:12px;width:74px;z-index:5;pointer-events:none;filter:drop-shadow(0 0 10px #35d0ff)}
+#estado{padding:3px 12px;font-size:13px;color:#9fe3ff}#carga{height:3px;overflow:hidden}#carga i{display:block;width:30%;height:100%;background:#35d0ff;box-shadow:0 0 12px #35d0ff;animation:barra 1s linear infinite}
+[hidden]{display:none!important}
 </style>
 <header>
 <button id="atras" title="Atrás">←</button><button id="adel" title="Adelante">→</button><button id="rec" title="Recargar">⟳</button><button id="home" title="Inicio">⌂</button>
 <form id="f"><input id="u" placeholder="Busca o escribe una dirección" autocomplete="off" aria-label="Dirección"><button>Ir</button></form>
 <button id="fav" title="Guardar favorito">☆</button><button id="full" title="Pantalla completa">⛶</button><button id="salir">Salir</button>
 </header>
+<div id="carga" hidden><i></i></div><div id="estado"></div>
+<img id="logo" src="/holyopsec.png" alt="HolyOpSec">
 <main><iframe id="v" hidden></iframe>
 <div id="inicio"><h1>Deep Navegador</h1><h3>Accesos</h3><div class="grid" id="acc"></div><h3>Favoritos</h3><div class="grid" id="favs"></div><button id="borrar">Borrar favoritos</button></div></main>
 <script src="/uv/uv.bundle.js"></script><script src="/uv/uv.config.js"></script><script src="/baremux/index.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const conn = new BareMux.BareMuxConnection('/baremux/worker.js');
+const estado = t => { $('estado').textContent = t; };
+addEventListener('unhandledrejection', e => estado('Error: ' + (e.reason?.message || e.reason)));
 const listo = (async () => {
+  estado('1/3 Activando el navegador…');
+  if (!navigator.serviceWorker) throw new Error('este navegador o marco no permite service workers');
   await navigator.serviceWorker.register('/uv/sw.js');
   await navigator.serviceWorker.ready;
+  estado('2/3 Conectando con el servidor…');
   const wisp = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/wisp/';
+  await new Promise((ok, mal) => { const s = new WebSocket(wisp); s.onopen = () => { s.close(); ok(); }; s.onerror = () => mal(new Error('el túnel no abre (cookie bloqueada o proxy caído)')); });
+  estado('3/3 Preparando el transporte…');
   await conn.setTransport('/epoxy/index.mjs', [{ wisp }]);
+  estado('Listo');
 })();
+listo.catch(e => estado('No arrancó: ' + e.message));
 let actual = '';
 let favs = [];
 try { favs = JSON.parse(localStorage.getItem('favs')) || []; } catch {}
@@ -34,7 +51,7 @@ async function ir(t) {
   if (!/^https?:\/\//i.test(url)) url = /^\S+\.\S+$/.test(url) ? 'https://' + url : 'https://duckduckgo.com/?q=' + encodeURIComponent(url);
   try {
     await listo; actual = url; $('u').value = url; $('inicio').hidden = true; $('v').hidden = false;
-    $('v').src = __uv$config.prefix + __uv$config.encodeUrl(url);
+    $('carga').hidden = false; $('v').src = __uv$config.prefix + __uv$config.encodeUrl(url);
   } catch (e) { alert('No se pudo iniciar: ' + e.message); }
 }
 const boton = (nombre, url) => { const b = document.createElement('button'); b.textContent = nombre; b.onclick = () => ir(url); return b; };
@@ -42,7 +59,7 @@ const pintar = () => $('favs').replaceChildren(...favs.map(u => boton(u.replace(
 for (const [n, u] of [['Buscar', 'https://duckduckgo.com'], ['Wikipedia', 'https://es.wikipedia.org'], ['GitHub', 'https://github.com'], ['Archive', 'https://archive.org']]) $('acc').append(boton(n, u));
 $('f').onsubmit = e => { e.preventDefault(); ir($('u').value); };
 // Dentro del marco, la dirección real se saca de la URL codificada.
-$('v').onload = () => { try { const p = $('v').contentWindow.location.href.split(__uv$config.prefix)[1]; if (p) { actual = __uv$config.decodeUrl(p); $('u').value = actual; } } catch {} };
+$('v').onload = () => { $('carga').hidden = true; try { const p = $('v').contentWindow.location.href.split(__uv$config.prefix)[1]; if (p) { actual = __uv$config.decodeUrl(p); $('u').value = actual; } } catch {} };
 $('atras').onclick = () => { try { $('v').contentWindow.history.back(); } catch {} };
 $('adel').onclick = () => { try { $('v').contentWindow.history.forward(); } catch {} };
 $('rec').onclick = () => { try { $('v').contentWindow.location.reload(); } catch {} };

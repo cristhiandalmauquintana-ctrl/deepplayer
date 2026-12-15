@@ -63,8 +63,7 @@
 <main>
   <!-- VIDEOS -->
   <section id="view-navegador" class="view">
-    <h2>Navegador</h2><p class="muted">Navega a través de tu server. Pide contraseña; máximo 4 usuarios.</p>
-    <iframe id="nav-abrir" hidden allowfullscreen style="width:100%;height:75vh;border:0"></iframe><p id="nav-msg" class="muted">El navegador no está configurado.</p>
+    <iframe id="nav-abrir" hidden allowfullscreen style="width:100%;height:calc(100dvh - 110px);min-height:520px;border:0;border-radius:14px"></iframe><p id="nav-msg" class="muted">El navegador no está configurado.</p>
     <script>fetch('data/navegador.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(!/^https:\/\//.test(j.url))return;const a=document.getElementById('nav-abrir');a.src=j.url;a.hidden=false;document.getElementById('nav-msg').hidden=true}).catch(()=>{})</script>
   </section>
   <section id="view-videos" class="view active">
