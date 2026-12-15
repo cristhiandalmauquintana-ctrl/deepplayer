@@ -282,9 +282,10 @@ const Api = (() => {
     },
     streams: async (id, skip = []) => {
       if (!skip.includes('local') && await localAlive()) {
-        try { return await localStreams(id); } catch (e) { console.warn('[DeepPlayer] servidor propio:', e.message); }
+        try { return await localStreams(id); } catch (e) { console.warn('[DeepPlayer] servidor propio:', e.message); var errLocal = e.message; }
       }
-      return both(pipedGet('/streams/' + encodeURIComponent(id), skip), invStreams(id, skip));
+      try { return await both(pipedGet('/streams/' + encodeURIComponent(id), skip), invStreams(id, skip)); }
+      catch (e2) { throw new Error(errLocal ? 'Tu servidor: ' + errLocal + ' · ' + e2.message : e2.message); }
     }
   };
 })();
