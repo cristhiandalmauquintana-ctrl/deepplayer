@@ -19,7 +19,6 @@
     else { $('hos-estado').textContent = 'No se pudo verificar la conexión con el servidor.'; $('hos-acc').hidden = false; }
   }
   $('hos-yt').onclick = () => elegir('videos');
-  $('hos-games').onclick = () => elegir('games');
   $('hos-retry').onclick = () => { Api.setLocal(Api.getLocal()); verificar(); };   // setLocal reinicia la comprobación en caché
   $('hos-skip').onclick = () => { $('hos-estado').textContent = 'Continuando sin verificar.'; $('hos-acc').hidden = true; $('hos-elegir').hidden = false; };
   // Los enlaces directos (#c/@usuario, #music…) entran sin pasar por la pantalla.
