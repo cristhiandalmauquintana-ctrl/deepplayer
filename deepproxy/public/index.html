@@ -1,13 +1,23 @@
-<!doctype html>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DeepProxy</title>
-<style>html,body{height:100%;margin:0;background:#0b1220;color:#eee;font-family:sans-serif}body{display:flex;flex-direction:column}form{display:flex;gap:6px;padding:8px}input{flex:1;padding:8px}iframe{flex:1;border:0;background:#fff}</style>
-<form id="f"><input id="u" placeholder="Escribe una dirección o búsqueda" autocomplete="off"><button>Ir</button></form>
-<iframe id="v"></iframe>
-<script src="/uv/uv.bundle.js"></script>
-<script src="/uv/uv.config.js"></script>
-<script src="/baremux/index.js"></script>
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deep Navegador</title>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:radial-gradient(circle at top,#10305c,#060b16);color:#e8f4ff;font-family:system-ui,sans-serif}
+header{display:flex;gap:6px;padding:8px;flex-wrap:wrap;background:#ffffff10;backdrop-filter:blur(10px)}
+button,input{border:1px solid #4cc9ff55;border-radius:12px;background:#ffffff14;color:inherit;padding:9px 12px;font:inherit}
+button{cursor:pointer}button:hover{background:#4cc9ff33}form{flex:1;display:flex;gap:6px;min-width:220px}input{flex:1;min-width:0}
+main{flex:1;position:relative}iframe,#inicio{position:absolute;inset:0;width:100%;height:100%;border:0}iframe{background:#fff}
+#inicio{overflow:auto;padding:24px;text-align:center}.grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:16px 0}[hidden]{display:none!important}
+</style>
+<header>
+<button id="atras" title="Atrás">←</button><button id="adel" title="Adelante">→</button><button id="rec" title="Recargar">⟳</button><button id="home" title="Inicio">⌂</button>
+<form id="f"><input id="u" placeholder="Busca o escribe una dirección" autocomplete="off" aria-label="Dirección"><button>Ir</button></form>
+<button id="fav" title="Guardar favorito">☆</button><button id="full" title="Pantalla completa">⛶</button><button id="salir">Salir</button>
+</header>
+<main><iframe id="v" hidden></iframe>
+<div id="inicio"><h1>Deep Navegador</h1><h3>Accesos</h3><div class="grid" id="acc"></div><h3>Favoritos</h3><div class="grid" id="favs"></div><button id="borrar">Borrar favoritos</button></div></main>
+<script src="/uv/uv.bundle.js"></script><script src="/uv/uv.config.js"></script><script src="/baremux/index.js"></script>
 <script>
+const $ = id => document.getElementById(id);
 const conn = new BareMux.BareMuxConnection('/baremux/worker.js');
 const listo = (async () => {
   await navigator.serviceWorker.register('/uv/sw.js');
@@ -15,13 +25,32 @@ const listo = (async () => {
   const wisp = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/wisp/';
   await conn.setTransport('/epoxy/index.mjs', [{ wisp }]);
 })();
-f.onsubmit = async e => {
-  e.preventDefault();
-  let url = u.value.trim();
-  if (!url) return;
+let actual = '';
+let favs = [];
+try { favs = JSON.parse(localStorage.getItem('favs')) || []; } catch {}
+const guardar = () => { try { localStorage.setItem('favs', JSON.stringify(favs)); } catch {} };
+async function ir(t) {
+  let url = t.trim(); if (!url) return;
   if (!/^https?:\/\//i.test(url)) url = /^\S+\.\S+$/.test(url) ? 'https://' + url : 'https://duckduckgo.com/?q=' + encodeURIComponent(url);
-  try { await listo; v.src = __uv$config.prefix + __uv$config.encodeUrl(url); }
-  catch (err) { alert('No se pudo iniciar: ' + err.message); }
-};
+  try {
+    await listo; actual = url; $('u').value = url; $('inicio').hidden = true; $('v').hidden = false;
+    $('v').src = __uv$config.prefix + __uv$config.encodeUrl(url);
+  } catch (e) { alert('No se pudo iniciar: ' + e.message); }
+}
+const boton = (nombre, url) => { const b = document.createElement('button'); b.textContent = nombre; b.onclick = () => ir(url); return b; };
+const pintar = () => $('favs').replaceChildren(...favs.map(u => boton(u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 30), u)));
+for (const [n, u] of [['Buscar', 'https://duckduckgo.com'], ['Wikipedia', 'https://es.wikipedia.org'], ['GitHub', 'https://github.com'], ['Archive', 'https://archive.org']]) $('acc').append(boton(n, u));
+$('f').onsubmit = e => { e.preventDefault(); ir($('u').value); };
+// Dentro del marco, la dirección real se saca de la URL codificada.
+$('v').onload = () => { try { const p = $('v').contentWindow.location.href.split(__uv$config.prefix)[1]; if (p) { actual = __uv$config.decodeUrl(p); $('u').value = actual; } } catch {} };
+$('atras').onclick = () => { try { $('v').contentWindow.history.back(); } catch {} };
+$('adel').onclick = () => { try { $('v').contentWindow.history.forward(); } catch {} };
+$('rec').onclick = () => { try { $('v').contentWindow.location.reload(); } catch {} };
+$('home').onclick = () => { $('v').hidden = true; $('inicio').hidden = false; $('u').value = ''; };
+$('fav').onclick = () => { if (actual && !favs.includes(actual)) { favs.push(actual); guardar(); pintar(); } };
+$('borrar').onclick = () => { favs = []; guardar(); pintar(); };
+$('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+$('salir').onclick = () => { location.href = '/salir'; };
+pintar();
 setInterval(() => fetch('/ping'), 30000);
-</script>
+</script></html>

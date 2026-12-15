@@ -47,6 +47,7 @@
 <aside class="side">
   <div class="brand"><img class="logo" src="icon-dip.png" alt=""><span class="bname">DeepPlayer</span></div>
   <nav id="nav">
+    <button data-view="navegador"><span>Navegador</span></button>
     <button data-view="videos" class="active"><svg class="ic"><use href="#i-videos"/></svg><span>Videos</span></button>
     <button data-view="shorts"><svg class="ic"><use href="#i-shorts"/></svg><span>Shorts</span></button>
     <button data-view="channels"><svg class="ic"><use href="#i-channels"/></svg><span>Canales</span></button>
@@ -61,6 +62,11 @@
 
 <main>
   <!-- VIDEOS -->
+  <section id="view-navegador" class="view">
+    <h2>Navegador</h2><p class="muted">Navega a través de tu server. Pide contraseña; máximo 4 usuarios.</p>
+    <a id="nav-abrir" class="btn primary" hidden>Abrir navegador</a><p id="nav-msg" class="muted">El navegador no está configurado.</p>
+    <script>fetch('data/navegador.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(!/^https:\/\//.test(j.url))return;const a=document.getElementById('nav-abrir');a.href=j.url;a.hidden=false;document.getElementById('nav-msg').hidden=true}).catch(()=>{})</script>
+  </section>
   <section id="view-videos" class="view active">
     <form id="video-form" class="searchbar">
       <svg class="ic"><use href="#i-search"/></svg>

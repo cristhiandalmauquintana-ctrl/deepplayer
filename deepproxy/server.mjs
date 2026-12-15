@@ -61,6 +61,11 @@ const srv = http.createServer((req, res) => {
     return;
   }
   if (!sesion(req)) return login(res);
+  if (ruta === '/salir') {
+    for (const [t, s] of sesiones) if (s === sesion(req)) sesiones.delete(t);
+    res.writeHead(303, { Location: '/', 'Set-Cookie': 'dp=; Max-Age=0; Path=/' });
+    return res.end();
+  }
   if (ruta === '/ping') { res.writeHead(204); return res.end(); }
   if (ruta === '/') return archivo(res, 'public', 'index.html');
   if (ruta === '/uv/uv.config.js') return archivo(res, 'public', 'uv.config.js');
