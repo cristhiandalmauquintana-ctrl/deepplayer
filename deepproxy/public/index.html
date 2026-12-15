@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepProxy</title>
+<style>html,body{height:100%;margin:0;background:#0b1220;color:#eee;font-family:sans-serif}body{display:flex;flex-direction:column}form{display:flex;gap:6px;padding:8px}input{flex:1;padding:8px}iframe{flex:1;border:0;background:#fff}</style>
+<form id="f"><input id="u" placeholder="Escribe una dirección o búsqueda" autocomplete="off"><button>Ir</button></form>
+<iframe id="v"></iframe>
+<script src="/uv/uv.bundle.js"></script>
+<script src="/uv/uv.config.js"></script>
+<script src="/baremux/index.js"></script>
+<script>
+const conn = new BareMux.BareMuxConnection('/baremux/worker.js');
+const listo = (async () => {
+  await navigator.serviceWorker.register('/uv/sw.js');
+  await navigator.serviceWorker.ready;
+  const wisp = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/wisp/';
+  await conn.setTransport('/epoxy/index.mjs', [{ wisp }]);
+})();
+f.onsubmit = async e => {
+  e.preventDefault();
+  let url = u.value.trim();
+  if (!url) return;
+  if (!/^https?:\/\//i.test(url)) url = /^\S+\.\S+$/.test(url) ? 'https://' + url : 'https://duckduckgo.com/?q=' + encodeURIComponent(url);
+  try { await listo; v.src = __uv$config.prefix + __uv$config.encodeUrl(url); }
+  catch (err) { alert('No se pudo iniciar: ' + err.message); }
+};
+setInterval(() => fetch('/ping'), 30000);
+</script>
