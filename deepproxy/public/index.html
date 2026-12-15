@@ -32,8 +32,7 @@ addEventListener('unhandledrejection', e => estado('Error: ' + (e.reason?.messag
 const listo = (async () => {
   estado('1/3 Activando el navegador…');
   if (!navigator.serviceWorker) throw new Error('este navegador o marco no permite service workers');
-  await navigator.serviceWorker.register('/uv/sw.js');
-  await navigator.serviceWorker.ready;
+  const reg = await navigator.serviceWorker.register("/uv/sw.js"); while (!reg.active) await new Promise(r => setTimeout(r, 100));
   estado('2/3 Conectando con el servidor…');
   const wisp = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/wisp/';
   await new Promise((ok, mal) => { const s = new WebSocket(wisp); s.onopen = () => { s.close(); ok(); }; s.onerror = () => mal(new Error('el túnel no abre (cookie bloqueada o proxy caído)')); });
