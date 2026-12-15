@@ -47,7 +47,7 @@ try { favs = JSON.parse(localStorage.getItem('favs')) || []; } catch {}
 const guardar = () => { try { localStorage.setItem('favs', JSON.stringify(favs)); } catch {} };
 async function ir(t) {
   let url = t.trim(); if (!url) return;
-  if (!/^https?:\/\//i.test(url)) url = /^\S+\.\S+$/.test(url) ? 'https://' + url : 'https://duckduckgo.com/?q=' + encodeURIComponent(url);
+  if (!/^https?:\/\//i.test(url)) url = /^\S+\.\S+$/.test(url) ? 'https://' + url : 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(url);
   try {
     await listo; actual = url; $('u').value = url; $('inicio').hidden = true; $('v').hidden = false;
     $('carga').hidden = false; $('v').src = __uv$config.prefix + __uv$config.encodeUrl(url);
@@ -55,7 +55,7 @@ async function ir(t) {
 }
 const boton = (nombre, url) => { const b = document.createElement('button'); b.textContent = nombre; b.onclick = () => ir(url); return b; };
 const pintar = () => $('favs').replaceChildren(...favs.map(u => boton(u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 30), u)));
-for (const [n, u] of [['Buscar', 'https://duckduckgo.com'], ['Wikipedia', 'https://es.wikipedia.org'], ['GitHub', 'https://github.com'], ['Archive', 'https://archive.org']]) $('acc').append(boton(n, u));
+for (const [n, u] of [["Buscar", "https://html.duckduckgo.com/html/"], ['Wikipedia', 'https://es.wikipedia.org'], ['GitHub', 'https://github.com'], ['Archive', 'https://archive.org']]) $('acc').append(boton(n, u));
 $('f').onsubmit = e => { e.preventDefault(); ir($('u').value); };
 // Dentro del marco, la dirección real se saca de la URL codificada.
 $('v').onload = () => { $('carga').hidden = true; try { const p = $('v').contentWindow.location.href.split(__uv$config.prefix)[1]; if (p) { actual = __uv$config.decodeUrl(p); $('u').value = actual; } } catch {} };
