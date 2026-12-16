@@ -135,6 +135,17 @@ def js_args():
     return []
 
 
+def _extra_ytdlp():
+    """Cookies y argumentos extra para yt-dlp, tomados del entorno (sirve para el aviso 'Sign in to confirm you're not a bot')."""
+    import shlex
+    out = []
+    ck = os.environ.get("YTDLP_COOKIES", "").strip()
+    if ck and os.path.isfile(ck):
+        out += ["--cookies", ck]
+    out += shlex.split(os.environ.get("YTDLP_EXTRA", ""))
+    return out
+
+
 def run_json(args, timeout, lane="light"):
     if not ytdlp_ok():
         raise RuntimeError("yt-dlp no está instalado en " + YTDLP)
@@ -148,7 +159,7 @@ def run_json(args, timeout, lane="light"):
     bump("active_" + lane)
     t0 = time.time()
     try:
-        p = subprocess.run([YTDLP, "--no-warnings", "--socket-timeout", "15", "-J", *args],
+        p = subprocess.run([YTDLP, "--no-warnings", "--socket-timeout", "15", *_extra_ytdlp(), "-J", *args],
                            capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         bump("ytdlp_err")
