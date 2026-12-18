@@ -1,0 +1,140 @@
+/* =====================================================================
+   DeepPlayer · Interfaz nueva (oscura y limpia, estilo YouTube/Spotify)
+   Se carga DESPUES de style.css y solo sobrescribe estilos.
+   ===================================================================== */
+:root {
+  --bg: #0f0f0f; --bg2: #0f0f0f; --panel: #181818; --panel2: #232323; --line: #2e2e2e;
+  --text: #f1f1f1; --muted: #a8a8a8; --danger: #ff6b6b;
+  --accent: #2ee6a6; --accent2: #2ee6a6; --accent-text: #04140d;
+  --grad: linear-gradient(135deg, #2ee6a6, #1fc7d4);
+  --r: 12px; --side: 84px; --topgap: 12px;
+}
+html, body { background: var(--bg); }
+body { background: var(--bg) !important; font-size: 14px; }
+body::before { content: none; }
+h2 { font-size: 18px; margin: 26px 0 12px; font-weight: 700; }
+
+/* ---------- barra lateral compacta ---------- */
+.side { padding: 10px 6px; gap: 2px; background: var(--bg); border-right: 0; }
+.brand { padding: 6px 0 14px; justify-content: center; }
+.brand .bname { display: none; }
+.brand .logo { width: 38px; height: 38px; border-radius: 12px; }
+#nav { gap: 2px; }
+#nav button { flex-direction: column; justify-content: center; gap: 5px; padding: 12px 2px; font-size: 10.5px; font-weight: 500; text-align: center; border-radius: 12px; min-height: 66px; color: #cfcfcf; }
+#nav button .ic { width: 24px; height: 24px; }
+#nav button:hover { background: #1f1f1f; color: #fff; }
+#nav button.active { background: #232323; color: var(--accent); font-weight: 650; }
+.side-bottom { padding: 10px 4px; font-size: 10px; flex-direction: column; gap: 4px; border-radius: 12px; background: transparent; border: 0; color: #cfcfcf; }
+.side-bottom span { display: block; font-size: 10px; }
+
+/* ---------- contenido ---------- */
+main { max-width: 1760px; padding: 0 24px 24px; }
+.content { padding-bottom: 96px; }
+.view { padding-top: 8px; }
+
+/* buscador fijo arriba, centrado */
+.searchbar { position: sticky; top: 0; z-index: 20; max-width: 720px; margin: 0 auto 14px; padding: 4px 4px 4px 18px; background: #121212; border: 1px solid #353535; border-radius: 999px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.searchbar input { font-size: 15px; padding: 10px 4px; }
+.searchbar .btn { min-height: 38px; padding: 0 22px; font-weight: 650; }
+.view > .searchbar { top: 8px; }
+.chan-strip { padding-bottom: 14px; }
+
+/* ---------- botones ---------- */
+.btn { min-height: 40px; border-radius: 999px; background: #272727; border: 0; color: var(--text); font-weight: 600; padding: 0 18px; }
+.btn:hover { background: #3a3a3a; filter: none; }
+.btn.primary { background: var(--accent); color: var(--accent-text); box-shadow: none; }
+.btn.primary:hover { background: #5cf0bb; filter: none; }
+.btn.ghost { background: transparent; border: 1px solid #3a3a3a; }
+.btn.danger { color: var(--danger); background: rgba(255,107,107,.12); border: 0; }
+.btn.icon { padding: 0; width: 42px; }
+.btn.on { color: #ffd34d; background: #2c2716; }
+select { border-radius: 999px; background-color: #272727; border: 0; padding: 0 34px 0 16px; min-height: 40px; }
+input[type=search], input[type=text], input:not([type]) { border-radius: 999px; background: #181818; border-color: #333; }
+
+/* ---------- tarjetas (videos, favoritos, recomendados) ---------- */
+.grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 28px 16px; }
+.card { background: transparent; box-shadow: none; transform: none !important; }
+.card .thumb, .card > img:first-child { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #202020; object-fit: cover; box-shadow: none; }
+.card .thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform .25s; }
+.card:hover .thumb img { transform: scale(1.03); }
+.card .dur { right: 6px; bottom: 6px; background: rgba(0,0,0,.82); border-radius: 6px; font-size: 12px; padding: 1px 6px; }
+.card .meta { padding: 10px 2px 0; }
+.card .title { font-size: 15px; font-weight: 600; line-height: 1.35; }
+.card .sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.card .fav { top: 8px; right: 8px; opacity: 0; }
+.card:hover .fav, .card .fav.on { opacity: 1; }
+.skel { border-radius: 12px; background: linear-gradient(90deg, #1b1b1b 25%, #262626 40%, #1b1b1b 60%); background-size: 300% 100%; }
+#fav-videos { align-items: start; }
+
+.list .row, .row { background: transparent; border-radius: 10px; padding: 8px 10px; }
+.list .row:hover { background: #1f1f1f; border-color: transparent; }
+.row img { width: 52px; height: 52px; border-radius: 6px; }
+
+/* ---------- reproductor de video ---------- */
+.player-box { background: transparent; border: 0; box-shadow: none; padding: 0; max-width: 1180px; margin: 4px auto 26px; border-radius: 0; }
+#video { border-radius: 14px; max-height: 72vh; width: 100%; background: #000; }
+.player-head { padding: 14px 0 6px; align-items: flex-start; }
+.player-head strong { font-size: 20px; line-height: 1.3; font-weight: 700; }
+.player-head > span { gap: 8px; }
+.chan-row { padding: 6px 0 10px; }
+.chan-row .chan-link { font-size: 16px; }
+details { background: #181818; border-radius: 12px; padding: 10px 14px; }
+details summary { color: var(--text); font-weight: 600; }
+.desc { padding: 10px 0 2px; }
+#video-status { max-width: 1180px; margin: 0 auto; }
+
+/* ---------- mini reproductor (al buscar o cambiar de pantalla) ---------- */
+#view-videos:not(.active) { display: block; height: 0; overflow: visible; padding: 0; margin: 0; animation: none; }
+#view-videos:not(.active) > :not(#video-player) { display: none !important; }
+#video-player[hidden] { display: none !important; }
+.mini-ctl { display: none; }
+.player-box.mini { position: fixed; right: 16px; bottom: var(--mini-bottom, 16px); width: min(380px, calc(100vw - 24px)); max-width: none; margin: 0; z-index: 45;
+  background: #181818; border: 1px solid #333; border-radius: 14px; overflow: hidden; box-shadow: 0 16px 48px rgba(0,0,0,.65); }
+.player-box.mini #video { border-radius: 0; max-height: none; aspect-ratio: 16 / 9; }
+.player-box.mini .player-head { padding: 0; display: block; }
+.player-box.mini .player-head > span, .player-box.mini #video-channel, .player-box.mini details { display: none; }
+.player-box.mini .player-head strong { display: block; font-size: 13px; font-weight: 600; padding: 9px 76px 10px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-box.mini .mini-ctl { display: flex; position: absolute; right: 6px; bottom: 5px; gap: 2px; }
+.mini-ctl button { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #fff; cursor: pointer; }
+.mini-ctl button:hover { background: #333; }
+.mini-ctl .ic { width: 18px; height: 18px; }
+
+/* ---------- barra de música (estilo Spotify) ---------- */
+#player-bar { left: var(--side); height: 76px; background: #181818; border-top: 1px solid #2a2a2a; border-radius: 0; box-shadow: none; padding: 0 20px; }
+#player-bar .btn { min-height: 0; }
+
+/* ---------- avisos y detalles ---------- */
+.toast { background: #2b2b2b; border: 0; }
+.panel { background: #181818; border: 1px solid #2a2a2a; border-radius: 16px; }
+.tabs button.active { background: var(--accent); color: var(--accent-text); }
+.chip { background: #272727; border: 0; }
+
+/* ---------- móvil ---------- */
+@media (max-width: 860px) {
+  :root { --side: 0px; }
+  .app { grid-template-columns: 1fr; }
+  .side { position: fixed; inset: auto 0 0 0; height: auto; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: rgba(15,15,15,.96); backdrop-filter: blur(12px); border-top: 1px solid #262626; flex-direction: row; z-index: 30; }
+  .brand, .side-bottom { display: none; }
+  #nav { flex-direction: row; width: 100%; justify-content: space-around; }
+  #nav button { flex: 1; min-height: 54px; padding: 6px 2px; font-size: 10px; gap: 3px; }
+  #nav button .ic { width: 22px; height: 22px; }
+  main { padding: 0 12px 16px; }
+  .content { padding-bottom: 150px; }
+  .grid { grid-template-columns: 1fr; gap: 22px; }
+  .card .thumb, .card > img:first-child { border-radius: 0; }
+  .card { margin: 0 -12px; }
+  .card .meta { padding: 10px 14px 0; }
+  .grid.shorts-grid, .shorts-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .scard { border-radius: 12px; }
+  .grid.chan-grid { grid-template-columns: 1fr; }
+  #player-bar { left: 0; bottom: calc(58px + env(safe-area-inset-bottom)); height: 64px; border-radius: 0; margin: 0; }
+  .searchbar { margin-bottom: 10px; }
+  .player-box { margin: 0 -12px 20px; }
+  #video { border-radius: 0; }
+  .player-head, .chan-row, details, #video-status { margin-left: 14px; margin-right: 14px; }
+  .player-head strong { font-size: 17px; }
+  .player-box.mini { right: 8px; left: auto; width: min(300px, 70vw); margin: 0; }
+  .player-box.mini .player-head, .player-box.mini details { margin: 0; }
+  .btn, select { min-height: 44px; }
+}
+@media (min-width: 861px) and (max-width: 1100px) { .grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); } }
